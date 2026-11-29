@@ -18,12 +18,6 @@ tiers:
     chain:
       - runner: opencode
         model: opencode-go/deepseek-v4.1-flash
-      - runner: omp
-        model: ollama-cloud/glm-5.3-flash
-        thinking: low
-      - runner: omp
-        model: ollama-cloud/kimi-k2.6
-        thinking: low
       - runner: claude
         model: haiku
         thinking: medium
@@ -54,7 +48,7 @@ classes:
     ceiling: t2
   l10n:
     tier: t2
-    ceiling: t3
+    ceiling: t2
   docs:
     tier: t1
     ceiling: t2

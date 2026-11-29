@@ -25,11 +25,11 @@ Other fields: `class` (selects tier/ceiling/verify defaults below), `id` (ULID, 
 | rust-impl | t1 | t3 | `cargo build && cargo clippy --all-targets -- -D warnings && cargo test` |
 | swift-impl | t2 | t3 | — |
 | strings | t1 | t2 | — |
-| l10n | t2 | t3 | — |
+| l10n | t2 | t2 | — |
 | docs | t1 | t2 | unverified |
 | review | t3 | t3 | unverified |
 
-Tiers: t1 local (llama-swap Qwen 27B), t2 cheap cloud (DeepSeek V4.1 Flash on the OpenCode Go plan through the `opencode` runner, then ollama-cloud glm-5.3-flash, Kimi K2.6 and Claude Haiku as failover), t3 frontier (Claude Fable through Claude Code headless on the user's subscription). `delegate tiers` shows the resolved chain plus live health on this host.
+Tiers: t1 local (llama-swap Qwen 27B), t2 cheap cloud (DeepSeek V4.1 Flash on the OpenCode Go plan through the `opencode` runner, then Claude Haiku as failover; any runner and model can be added to a tier's `chain`), t3 frontier (Claude Fable through Claude Code headless on the user's subscription). `delegate tiers` shows the resolved chain plus live health on this host.
 
 ## CLI
 - `delegate new --class <c> --goal <text> [--path <p>]... [--verify <cmd>] [--read <file>]... [--notes <text>] [--answer <file> [--input <file>]] [--tier <t>] [--ceiling <t>] [--mode normal|conserve|rush] [--effort low|medium|high] [--timeout <secs>] [--attempts <n>] [--repo <dir>] [-o <file>] [--edit] [--run]` — prints the packet path.
