@@ -51,6 +51,7 @@ Everything here applies to every session on every machine. Machine-specific rule
 
 ## Media
 - Pictures, charts, decks and videos: high resolution, text big enough to read on a phone, and at least three render, look, fix passes before I see one (more when I name a number). Save finals where the machine rules say and give the absolute path.
+- Product demo videos and App Previews are never life-speed takes, and one set of takes makes both: the method is `~/Dev/midgar/ops/runbooks/screenshots-and-previews.md` (App previews).
 
 ## Web
 - Look up anything that changes over time (models, versions, prices, releases, tools, mods, news) before answering, without waiting for me to say "web research", and confirm a claim on its real source before you recommend it.
