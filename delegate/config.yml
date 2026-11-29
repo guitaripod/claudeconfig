@@ -24,11 +24,14 @@ tiers:
       - runner: omp
         model: ollama-cloud/kimi-k2.6
         thinking: low
+      - runner: claude
+        model: haiku
+        thinking: medium
   t3:
     label: frontier
     chain:
       - runner: claude
-        model: claude-fable-5-1
+        model: fable
         thinking: high
 
 classes:
