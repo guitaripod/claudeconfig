@@ -23,7 +23,7 @@
     ],
     "defaultMode": "default"
   },
-  "model": "opus",
+  "model": "fable",
   "availableModels": [
     "opus",
     "sonnet",
