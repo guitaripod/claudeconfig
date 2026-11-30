@@ -50,7 +50,7 @@ scripts/capture.py --udid <udid> --bundle-id <id> --out <dir> \
 - Give every parallel agent its own simulator and pass its udid to duoctl (`-d`); the default only works when one Duo is booted.
 - `xcodebuild test` leaves the simulator shut down; boot it again before the next capture.
 - `xcode-select` may point at Xcode 27.0, which never adapts the app: build with `DEVELOPER_DIR=$HOME/xcode-27.1/Xcode.app/Contents/Developer`.
-- The 27.1 runtime cannot create iPad devices, so check iPad on a simulator with a 27.0 runtime, and verify each screenshot is the app and not the home screen before trusting it.
+- The Duo's runtime (27.1, and on Xcode 27.2 `iOS-27-2-iPhone19-4`) cannot create iPad devices, so check iPad on a simulator with the plain iOS runtime, and verify each screenshot is the app and not the home screen before trusting it.
 - An app with an embedded Watch app fails simulator builds on this Mac (WatchKit unresolved): remove the Watch product from the built app and re-sign it.
 - Release worktrees need the gitignored files copied in (`Secrets.swift`, `.env.local`) and `PATH=/opt/homebrew/bin` so git-lfs is found.
 - Stage the release from a detached worktree so the rsync to the build host is small.

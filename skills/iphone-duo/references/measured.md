@@ -140,6 +140,8 @@ Relevant `supportedFeatures`: `com.apple.display.integrated`, `com.apple.display
 
 Creating and booting the Duo works once the package install has completed — `xcrun simctl create "iPhone Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-1` then `xcrun simctl boot <udid>`, confirmed on the RC.
 
+- **On Xcode 27.2 the Duo has a runtime of its own.** The plain iOS 27.2 runtime (`iOS-27-2`, 24B8117) refuses the Duo device type ("Incompatible device"); the Duo runs on `com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4` (iOS 27.2, 24B91016s), listed beside it as a second iOS 27.2: `xcrun simctl create "iPhone Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4`. `-destination 'platform=iOS Simulator,name=iPhone Duo,OS=27.2'` finds it. (2026-11-30)
+
 - Exactly three pose buttons — **Closed, Book, Open** — plus Rotate Right. Hold **Option** over them for a hidden 0–180° hinge slider.
 - **No `simctl` pose command, confirmed:** `xcrun simctl ui` only sets appearance (dark mode, increase contrast, content size), and clicking Device Hub needs macOS Accessibility permission. Poses, any hinge angle and rotation are scriptable without it through `duoctl`, which posts the same private HID events inside the simulator (`capture.md`). Measured with it on Xcode 27.1: `close` puts the app on the outer display, `open` on the inner, `hinge 127` keeps the inner display active, and `rotate portrait` on the inner display gives 669 × 951 pt.
 - Capture: `xcrun simctl io <udid> screenshot --display=1` (outer), `--display=3` (inner). Both sizes verified on a live device.
