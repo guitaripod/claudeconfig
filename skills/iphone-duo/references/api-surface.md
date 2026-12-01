@@ -118,6 +118,20 @@ Only bars owned by a navigation container go vertical. A bare `UIToolbar`, `UINa
 
 All apps participate in Split View multitasking. New windows can only be created on the inner display, and availability is dynamic — handle the activation error. `UIWindowSceneActivation` hides itself when window creation is unavailable.
 
+### The display move, which the system does not animate
+
+| What | Where | Version |
+|---|---|---|
+| `windowScene(_:didUpdateEffectiveGeometry:)` | `UIWindowSceneDelegate` | 26.0 |
+| `displayLink(target:selector:)` — retargeted automatically when the scene moves displays | `UIWindowScene` | 27.0 |
+
+The geometry callback is **the** "the phone was unfolded" signal: it is delivered on every move between the two displays, and it arrives *before* the window takes its new size. Measured 2026-12-01: the callback reported a scene of 951 × 669 while `window.bounds` was still 466 × 678, and the first layout at the new size came 110–130 ms later. Left alone the app paints its phone layout on the panel that has just lit up, holds it, and snaps.
+
+- `UIWindowSceneGeometry.coordinateSpace` is **null** in the callback that arrives while the scene connects, although it is declared non-optional; reading `.bounds` off it crashed with SIGSEGV in `swift_getObjectType`. Read the size from `windowScene.coordinateSpace` instead — it already wears the new size — and skip the call when `window` is nil.
+- Take the picture and resize in the same callback, or the picture is the new layout too. `MidgarDisplayMove` in MidgarKit ≥ 4.9.2 does the whole thing: photograph, `window.bounds.size = size`, `layoutIfNeeded()`, then dissolve the picture out over 0.24 s. Animating the window's own bounds is not an option — the layer exposes black at the edges while it grows.
+- `UIAccessibility.isReduceMotionEnabled` cuts straight.
+
+
 ## Container margins
 
 Not a Duo API — `contentMargins` arrived in **iOS 17** and is listed here only because the iOS 27.1 layout-margins change makes it relevant.

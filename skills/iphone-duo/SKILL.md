@@ -95,6 +95,14 @@ The eighteen apps swept on 2026-11-30 all arrived with the same defect: the top 
 
 Two layout lesions cost nearly every one of those apps a screenful. **A footer whose content is pinned to the chain above *and* to `keyboardLayoutGuide`** is over-constrained: the content floats mid-card and the card runs past the bottom edge. Let the brief's own content decide the container's height, and let the stage above absorb the remainder. And **a fixed-size action button with a long title** wraps to three clipped lines on a wide canvas: give it the words beside the mark (`.leading`, a width that fits) where the canvas is wide, and keep the square on a phone.
 
+### The display move is the transition
+
+Unfolding is the one moment the app must not snap, and the system does not animate it. `windowScene(_:didUpdateEffectiveGeometry:)` arrives before the window takes its new size — the scene already wears 951 × 669 while the window is still 466 × 678 — so without an answer the app paints its phone layout on the panel that has just lit up and jumps 110 ms later.
+
+Take the window's picture *before* resizing it, settle the new size at once (`window.bounds.size = size; layoutIfNeeded()`), lay the picture over the new layout at its own aspect, and dissolve it out over about a quarter of a second. Animating the window's bounds instead exposes black at the edges; cross-dissolving the *live* layouts instead ghosts every line of text. Reduce Motion cuts straight. `MidgarDisplayMove` in MidgarKit ≥ 4.9.2 is this, one call from the scene delegate; every Midgar app answers with it since 2026-12-01.
+
+The hinge is a second, earlier signal and a different job: `UIHingeInteraction` streams the angle while the device is being opened, for effects that track the fold. It is not a layout input, and on the 27.2 simulator it never reports at all.
+
 ## Traps that are not in Apple's docs
 
 Measured on the 27.1 simulator unless marked.
