@@ -85,7 +85,7 @@ The eighteen apps swept on 2026-11-30 all arrived with the same defect: the top 
 |---|---|
 | the screen's rooms — the list, the machine, the library, the camera, the cart | Back, Close, Select |
 | its primary action — Record, Render, Save, Play, Send | menus and the overflow `…` |
-| the way out of the keyboard, while a field holds focus | nothing else |
+| the way out of the keyboard, while a field holds focus **and the keyboard actually covers part of the window** — with a hardware keyboard attached the field still takes keystrokes and the item is a dead button | nothing else |
 
 - **One-press actions only at the foot**: a menu opened from the foot closes itself on 27.1.
 - Plain `UIBarButtonItem`s with an icon and a title. A custom-view item never goes vertical, and in a narrow column UIKit may draw the item icon-only — keep the title for VoiceOver and for the overflow.
