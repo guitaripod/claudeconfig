@@ -63,26 +63,10 @@ ${WORKED_EXAMPLE}
 ${savedList(saved)}`
 }
 
-/// Why this turn is an ultracode turn: the word was typed, or the harness's switch is on for every prompt.
-const ULTRACODE_REASONS = {
-  keyword: `The user asked for multi-agent orchestration (the word "ultracode").`,
-  mode: `The user switched ultracode on for every prompt in this harness, so this prompt carries the word "ultracode" and asks for multi-agent orchestration.`,
-}
-
-function ultracodeTask(saved: Meta[]): string {
+export function ultracodeNotice(saved: Meta[]): string {
   const fit =
     saved.length > 0
       ? `\nIf a saved workflow fits the task, call the tool with its name instead of writing a script. Saved workflows: ${saved.map((w) => w.name).join(", ")}.`
       : ""
-  return `Do this task by calling the "workflow" tool with a script that splits the work into independent parts and fans them out to parallel sub-agents with agent(), parallel() or pipeline(). Make every sub-agent prompt self-contained, because sub-agents start with no context. In the script, agent, parallel, pipeline, phase, log, args, budget and workflow are already defined globals: do not require or import them and do not redeclare them. If the script fails, change it before calling again, never resend it unchanged; after repeated failures do the task directly. Verify with a further agent or your own check where a mistake would matter, then answer the user from the workflow result. Do not do the independent parts yourself.${fit}`
-}
-
-export function ultracodeNotice(saved: Meta[]): string {
-  return `${ULTRACODE_REASONS.keyword} ${ultracodeTask(saved)}`
-}
-
-/// The same turn from the switch instead of the word, so the model is told why a prompt that says nothing about
-/// orchestration is being fanned out.
-export function ultracodeModeNotice(saved: Meta[]): string {
-  return `${ULTRACODE_REASONS.mode} ${ultracodeTask(saved)}`
+  return `The user asked for multi-agent orchestration (the word "ultracode"). Do this task by calling the "workflow" tool with a script that splits the work into independent parts and fans them out to parallel sub-agents with agent(), parallel() or pipeline(). Make every sub-agent prompt self-contained, because sub-agents start with no context. In the script, agent, parallel, pipeline, phase, log, args, budget and workflow are already defined globals: do not require or import them and do not redeclare them. If the script fails, change it before calling again, never resend it unchanged; after repeated failures do the task directly. Verify with a further agent or your own check where a mistake would matter, then answer the user from the workflow result. Do not do the independent parts yourself.${fit}`
 }

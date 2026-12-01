@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import { toolDescription, ultracodeModeNotice, ultracodeNotice } from "../../workflow-runtime/instructions.ts";
-import { ultracodeOn } from "../../workflow-runtime/ultracode.ts";
+import { toolDescription, ultracodeNotice } from "../../workflow-runtime/instructions.ts";
 import {
 	type AgentRequest,
 	type AgentResult,
@@ -491,12 +490,11 @@ export default function workflowExtension(pi: ExtensionAPI): void {
 		const sessionId = ctx.sessionManager.getSessionId();
 		instance.pins.delete(sessionId);
 		instance.guard.reset(sessionId);
-		const keyword = hasUltracodeKeyword(event.prompt);
-		if (!keyword && !ultracodeOn()) return;
+		if (!hasUltracodeKeyword(event.prompt)) return;
 		return {
 			message: {
 				customType: NOTICE_TYPE,
-				content: keyword ? ultracodeNotice(listWorkflows(ctx.cwd)) : ultracodeModeNotice(listWorkflows(ctx.cwd)),
+				content: ultracodeNotice(listWorkflows(ctx.cwd)),
 				display: false,
 				attribution: "user",
 			},

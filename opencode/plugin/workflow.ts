@@ -1,5 +1,4 @@
-import { toolDescription, ultracodeModeNotice, ultracodeNotice } from "../../workflow-runtime/instructions.ts"
-import { setUltracode, toggleUltracode, ultracodeOn } from "../../workflow-runtime/ultracode.ts"
+import { toolDescription, ultracodeNotice } from "../../workflow-runtime/instructions.ts"
 import { findWorkflow, formatResult, hasUltracodeKeyword, invocationKey, listWorkflows, newRunID, RepeatGuard, runWorkflow, workflowTag } from "../../workflow-runtime/runtime.ts"
 import type { AgentRequest, AgentResult, Meta, RunResult, Runner, WorkflowEvent } from "../../workflow-runtime/runtime.ts"
 
@@ -147,7 +146,6 @@ export default {
   setup: async (ctx: any) => {
     const children = new Set<string>()
     const flagged = new Set<string>()
-    const switched = new Set<string>()
     const models = new Map<string, ModelRef>()
     const runs = new Map<string, Set<AbortController>>()
     const pins = new Map<string, Pin>()
@@ -381,7 +379,6 @@ export default {
           } finally {
             run.release()
             flagged.delete(context.sessionID)
-            switched.delete(context.sessionID)
           }
         },
       })
@@ -398,21 +395,10 @@ export default {
 
     await ctx.command.transform((commands: any) => {
       commands.add({
-        name: "ultracode",
-        description: "Switch ultracode on for every prompt from now on, or off again: /ultracode, /ultracode on, /ultracode off",
-        execute: async ({ prompt }: { prompt: { text?: string } }) => {
-          const word = (prompt?.text ?? "").trim().toLowerCase()
-          if (word === "on") setUltracode(true)
-          else if (word === "off") setUltracode(false)
-          else toggleUltracode()
-        },
-      })
-      commands.add({
         name: "workflow",
         description: "Run a saved workflow in a model turn that can be stopped: /workflow <name> [args...], /workflow list, /workflow stop",
         execute: async ({ sessionID, prompt }: { sessionID: string; prompt: { text?: string } }) => {
           flagged.delete(sessionID)
-          switched.delete(sessionID)
           guard.reset(sessionID)
           const { name, args } = parseCommand(prompt?.text ?? "")
           const directory = await sessionDirectory(sessionID)
@@ -437,14 +423,8 @@ export default {
       if (pins.get(sessionID)?.text === event.prompt?.text) return
       pins.delete(sessionID)
       guard.reset(sessionID)
-      if (hasUltracodeKeyword(event.prompt?.text ?? "")) {
-        flagged.add(sessionID)
-        switched.delete(sessionID)
-      } else {
-        flagged.delete(sessionID)
-        if (ultracodeOn()) switched.add(sessionID)
-        else switched.delete(sessionID)
-      }
+      if (hasUltracodeKeyword(event.prompt?.text ?? "")) flagged.add(sessionID)
+      else flagged.delete(sessionID)
     })
 
     /// Removes the code-mode instructions, which list every tool and weigh about fourteen thousand tokens, together with the `execute` tool they describe.
@@ -497,8 +477,6 @@ export default {
       }
       if (flagged.has(event.sessionID)) {
         event.system.push({ type: "text", text: ultracodeNotice(listWorkflows(ctx.location.directory)) })
-      } else if (switched.has(event.sessionID)) {
-        event.system.push({ type: "text", text: ultracodeModeNotice(listWorkflows(ctx.location.directory)) })
       }
     })
   },
