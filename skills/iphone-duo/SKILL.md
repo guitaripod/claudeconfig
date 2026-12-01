@@ -26,7 +26,7 @@ Copy this checklist and work down it. Do not skip a gate.
 - [ ] 4. Tier 3 fixed, then: scripts/audit.sh --tier 3 reports 0 defects
 - [ ] 5. Tier 4 reported to the owner (read-only)
 - [ ] 6. Baseline matrix: scripts/capture.py over every screen and state, every cell looked at
-- [ ] 7. Optimise: answer the questions in references/states.md per screen, then implement
+- [ ] 7. Optimise: answer the questions in references/states.md per screen — starting with the bar's foot and the leading edge, which were empty in all eighteen apps swept on 2026-11-30 — then implement
 - [ ] 8. Tier 5 only for what the system cannot do ("Does the system already do it?")
 - [ ] 9. Full audit exits 0, builds against 27.1, matrix re-run: 0 failed, every cell reviewed
 - [ ] 10. Ship: Duo screenshots, Header and Search images, every locale (`asc-specs.py`, `capture.py --spec`, `compose.py`), build host verified ("Shipping")
@@ -77,6 +77,24 @@ Detection patterns and the replacement for each are in `references/audit-rules.m
 
 Move elements by purpose, not geometry: alerts toward the trailing side in book pose, media to the top region and controls to the stable bottom region in the laptop pose (Apple's name for a portrait inner display with a horizontal fold). Scrolling content does not displace; it already scrolls. Audit centred layouts first, since the centre is where the fold lands. Never drop a control in one pose that exists in another.
 
+### The bar's foot is the screen's own
+
+The eighteen apps swept on 2026-11-30 all arrived with the same defect: the top of the column carried Done and the overflow, and the rest of it — the half the thumb rests on — was empty. Fill it per screen, out of the app's own model:
+
+| Bottom group, one press each | Top group |
+|---|---|
+| the screen's rooms — the list, the machine, the library, the camera, the cart | Back, Close, Select |
+| its primary action — Record, Render, Save, Play, Send | menus and the overflow `…` |
+| the way out of the keyboard, while a field holds focus | nothing else |
+
+- **One-press actions only at the foot**: a menu opened from the foot closes itself on 27.1.
+- Plain `UIBarButtonItem`s with an icon and a title. A custom-view item never goes vertical, and in a narrow column UIKit may draw the item icon-only — keep the title for VoiceOver and for the overflow.
+- Show the toolbar **only** while `verticalBarEdge` is set: without a vertical bar the same items become a strip under the composer and cost 82 pt of screen.
+- Where the screen already draws its verbs inline under the stage, let that bar step aside while the bar's foot carries them, so one action lives in one place and the stage keeps the room.
+- Same functions in every pose: the vertical bar is a re-placement, never a different feature set.
+
+Two layout lesions cost nearly every one of those apps a screenful. **A footer whose content is pinned to the chain above *and* to `keyboardLayoutGuide`** is over-constrained: the content floats mid-card and the card runs past the bottom edge. Let the brief's own content decide the container's height, and let the stage above absorb the remainder. And **a fixed-size action button with a long title** wraps to three clipped lines on a wide canvas: give it the words beside the mark (`.leading`, a width that fits) where the canvas is wide, and keep the square on a phone.
+
 ## Traps that are not in Apple's docs
 
 Measured on the 27.1 simulator unless marked.
@@ -93,6 +111,11 @@ Measured on the 27.1 simulator unless marked.
 - **The inner display is landscape-native (270°) and ignores `supportedInterfaceOrientations`.**
 - **New windows cannot be created on the outer display**; handle the activation error.
 - **Fill-cropped 16:9 media on the inner display wastes about 134 pt**, a fifth of the screen. Pick fill or fit from the current aspect ratio.
+- **Accessibility frames lie across displays.** `duoctl elements` reports the app at 466 × 678 — that is `UIScreen.main.bounds`, not the window — and an element's frame belongs to whichever window is foreground, which changes as the simulator hands focus between displays. Measured 2026-11-30: an element read at y 518 in a 951 × 669 scene while the tree insisted the app was 669 × 951. `duoctl state` says which display is active; screenshot it and read the picture. Never measure a layout from the tree.
+- **A sheet keeps the height it was presented at.** Unfold under a page sheet and its bottom lands off the display with the last rows unreachable, because the detent was resolved against the display it rose on. A form sheet with a grabber, or the whole window while a vertical bar is present, and it is looked at in all six poses.
+- **`readableContentGuide` brings no margins on 27.1.** A column pinned to it sits flush against the safe area, on every size. Pin to `safeAreaLayoutGuide` and add the margins yourself.
+- **A floating search field or tab bar does not grow the safe area.** It floats over the content, so a list's last row hides under it: measure the field's own frame and inset the list by the overlap.
+- **A menu opened while a field holds focus opens behind the keyboard**, with its lower rows unreachable. End editing before presenting any menu or sheet from a screen with a text field.
 
 ## Cover every state
 

@@ -57,6 +57,8 @@ The outer display's size classes change when you rotate a closed device, exactly
 
 The vertical bar strip is **84 pt** on the edge that carries the front camera. Rotate the closed device and the column follows the camera: trailing in portrait and in landscape-left, **leading** in landscape-right. So a control placed "on the right" must read the edge, not assume it.
 
+`readableContentGuide` reports **no margins at all** on 27.1 — the same pass that zeroed a `UIView`'s default layout margins — so a column pinned to it on any display sits flush against the safe area. Measured 2026-11-30 on the Duo and confirmed on the inner display: pin to `safeAreaLayoutGuide` and add the margins yourself.
+
 Single-source probe measurement; not an Apple spec. Treat as a sanity check, never as a constant to hardcode.
 
 ## The fold
@@ -80,6 +82,8 @@ Inner camera occlusion region while active: ~58 × 37 pt. Status-column occlusio
 | Click | Settles by band: `closed` at 36.6, 71.2, 108.6, 123.3°; `partiallyOpen` at 143.1° |
 
 Same angle, different pose, depending on how it was reached. **Never derive posture from the angle.** React to `status` and scene geometry; use the angle only for continuous effects.
+
+On the 27.2 runtime (24B91016s) `duoctl hinge <deg>` succeeds but the hinge never reports: `state` returns `hingeAngle: null`, no division region arrives, and the scene stays flat on the inner display. Book and laptop layouts can be inspected there only as their 180° form — the app's own centre divide — never as a real crease. (2026-11-30, sixteen apps)
 
 ## Keyboard
 
