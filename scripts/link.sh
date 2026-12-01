@@ -85,7 +85,8 @@ if [ -d "$OPENCODE_DIR" ]; then
     ln -sfn "$rel/opencode/plugin" "$OPENCODE_DIR/plugin"
     [ -L "$OPENCODE_DIR/tools" ] && rm "$OPENCODE_DIR/tools"
     ln -sfn "$rel/opencode/command" "$OPENCODE_DIR/command"
-    echo "  link $OPENCODE_DIR/{AGENTS.md,plugin,command}"
+    ln -sfn "$rel/opencode/plugins" "$OPENCODE_DIR/plugins"
+    echo "  link $OPENCODE_DIR/{AGENTS.md,plugin,plugins,command}"
 fi
 
 echo "=== Linking memory stores (private repo ~/claudememory) ==="
@@ -103,6 +104,7 @@ echo "=== Linking omp extensions ==="
 link_abs "$REPO_DIR/omp/extensions/delegate.ts" "$HOME/.omp/agent/extensions/delegate.ts"
 link_abs "$REPO_DIR/omp/extensions/workflow.ts" "$HOME/.omp/agent/extensions/workflow.ts"
 link_abs "$REPO_DIR/omp/extensions/follow-through.ts" "$HOME/.omp/agent/extensions/follow-through.ts"
+link_abs "$REPO_DIR/omp/extensions/ultracode.ts" "$HOME/.omp/agent/extensions/ultracode.ts"
 link_abs "$REPO_DIR/omp/mcp.json" "$HOME/.omp/agent/mcp.json"
 
 echo "=== Linking workflow shims into omp commands ==="
