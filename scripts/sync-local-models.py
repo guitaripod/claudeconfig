@@ -49,11 +49,13 @@ whatever the engine.
 Run with --check to see what would change without writing.
 """
 import argparse
+import base64
 import difflib
 import json
 import re
 import sys
 import tomllib
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -65,6 +67,8 @@ LLAMA_SWAP = Path.home() / ".config/llama-swap/config.yaml"
 OPENCODE_LOCAL = Path.home() / ".config/opencode/opencode.local.json"
 OPENCODE_SHARED = Path.home() / ".config/opencode/opencode.json"
 OMP_MODELS = Path.home() / ".omp/agent/models.yml"
+OPENCODE_SERVE_ENV = Path.home() / ".config/opencode-serve.env"
+OPENCODE_SERVE = "http://127.0.0.1:4096"
 BLACKWALL_MODELS = Path.home() / ".config/blackwall/models.toml"
 PROVIDER = "llama-server"
 OMP_PROVIDER = "llama-swap"
@@ -512,12 +516,26 @@ def _opencode_entry(meta: dict) -> dict:
             "output": ["text"],
         },
     }
-    variants = {} if _never_thinks(meta) else profile["variants"]()
-    if variants and profile.get("llama_cpp_budget") and meta["llama_cpp"]:
+    variants = _thinking_off_variants(profile["variants"]()) if _never_thinks(meta) else profile["variants"]()
+    if not _never_thinks(meta) and profile.get("llama_cpp_budget") and meta["llama_cpp"]:
         variants["think"].update(QWEN_BUDGET)
     if variants:
         entry["variants"] = variants
     return entry
+
+
+def _thinking_off_variants(variants: dict) -> dict:
+    """Only the variants that keep thinking off, for a model that never thinks.
+
+    opencode 2.x fills a model listed without variants with its own low, medium and high
+    reasoning_effort variants, every one of which a never-thinking Qwen4 template refuses, so such
+    a model keeps its explicit thinking-off variant as the only choice.
+    """
+    return {
+        name: body
+        for name, body in variants.items()
+        if (body.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+    }
 
 
 def _omp_overrides(models: dict[str, dict]) -> dict:
@@ -589,11 +607,54 @@ def _planned_files(models: dict[str, dict]) -> dict[Path, str]:
     return planned
 
 
+def _opencode_call(method: str, path: str) -> dict | None:
+    """One authenticated call to opencode-serve's API; None when it cannot be reached."""
+    env = OPENCODE_SERVE_ENV.read_text() if OPENCODE_SERVE_ENV.exists() else ""
+    match = re.search(r"^OPENCODE_SERVER_PASSWORD=(.*)$", env, re.M)
+    if not match:
+        return None
+    token = base64.b64encode(f"opencode:{match.group(1).strip().strip(chr(34))}".encode()).decode()
+    request = urllib.request.Request(OPENCODE_SERVE + path, method=method, headers={"Authorization": f"Basic {token}"})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            body = response.read()
+    except OSError:
+        return None
+    return json.loads(body) if body else {}
+
+
+def _reload_opencode() -> str:
+    """Re-read opencode's config in the running server, the way its API offers, instead of a restart.
+
+    `POST /api/location/reload` rebuilds the server's services in place: the process and its turns
+    live on, but a pending permission or form is cancelled, so the reload waits for a moment when
+    no session runs a turn and nothing waits on an answer.
+    """
+    active = _opencode_call("GET", "/api/session/active")
+    permissions = _opencode_call("GET", "/api/permission/request")
+    forms = _opencode_call("GET", "/api/form")
+    if active is None or permissions is None or forms is None:
+        return "opencode: opencode-serve not reachable; it reads the new config when it next starts"
+    busy = len(active.get("data") or {}) + len(permissions.get("data") or []) + len(forms.get("data") or [])
+    if busy:
+        return (
+            "opencode: a session is running or waiting on an answer, so the config was not reloaded; "
+            "when it is idle run: python3 ~/claudeconfig/scripts/sync-local-models.py --reload-opencode"
+        )
+    if _opencode_call("POST", "/api/location/reload") is None:
+        return "opencode: the reload call failed; restart opencode-serve from the Tailscode app"
+    return "opencode: config reloaded in place (no restart)"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--check", action="store_true", help="print the diff instead of writing")
     parser.add_argument("--config", type=Path, default=LLAMA_SWAP, help="llama-swap config to read")
+    parser.add_argument("--reload-opencode", action="store_true", help="only reload opencode-serve's config")
     args = parser.parse_args()
+    if args.reload_opencode:
+        print(_reload_opencode())
+        return 0
 
     if not args.config.exists():
         print(f"no llama-swap config at {args.config}", file=sys.stderr)
@@ -631,7 +692,8 @@ def main() -> int:
     if not changed:
         print("pickers already match llama-swap")
     elif not args.check:
-        print("restart opencode-serve from the Tailscode app, and omp-bridge, to pick this up")
+        print(_reload_opencode())
+        print("omp: open chats take the new models.yml on their next message (omp-bridge 0.22.2+)")
     return 0
 
 
