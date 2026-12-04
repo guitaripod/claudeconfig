@@ -22,7 +22,17 @@ Per model, llama-swap holds:
     vision       false for a text-only model
     efforts      omp effort levels, [] for none; "none" here means the timer
                  can switch thinking off and is implied by requiresEffort, so
-                 omp's schema never sees it
+                 omp's schema never sees it. ["none"] alone is a model that
+                 never thinks (Qwen4 Instant): both pickers list it without
+                 reasoning, so neither sends an effort its template refuses,
+                 and its server has to default thinking off itself
+                 (`--reasoning off` or enable_thinking false in
+                 `--chat-template-kwargs` / LLAMA_ARG_CHAT_TEMPLATE_KWARGS)
+
+A level a template refuses reaches it under another name through blackwall's
+models.toml `effort_aliases` (Qwen4 Think: medium runs high), the one place that
+says so; omp gets it as `thinking.effortMap`, so a client asking for medium, as
+Tailscode does by default, runs the alias instead of an error.
 
 The engine a descriptor names (llama.cpp, vLLM, SGLang) is also the opencode
 provider the model is listed under, because llama-swap fronts several engines on
@@ -245,7 +255,35 @@ def _discover(config_path: Path) -> dict[str, dict]:
             "vision": agent.get("vision", True),
             "efforts": agent.get("efforts", profile["efforts"]),
         }
+        if _never_thinks(models[model_id]) and not _defaults_thinking_off(entry):
+            raise SystemExit(
+                f"{model_id}: efforts [\"none\"] lists it without reasoning, so its server must "
+                "default thinking off: add `--reasoning off` to its cmd or "
+                'LLAMA_ARG_CHAT_TEMPLATE_KWARGS={"enable_thinking":false} to its env'
+            )
     return models
+
+
+def _never_thinks(meta: dict) -> bool:
+    """A model whose only effort is "none": thinking is always off, so no picker may offer a level."""
+    return meta["efforts"] == ["none"]
+
+
+def _defaults_thinking_off(entry: dict) -> bool:
+    """Whether a llama-swap entry's server turns thinking off for a request that names no effort."""
+    launch = " ".join([entry.get("cmd", ""), *(entry.get("env") or [])])
+    compact = re.sub(r"\s+", "", launch)
+    return (
+        '"enable_thinking":false' in compact
+        or re.search(r"(--reasoning|-rea)\s+off\b", launch) is not None
+        or "LLAMA_ARG_REASONING=off" in compact
+    )
+
+
+def _effort_aliases() -> dict[str, dict[str, str]]:
+    """blackwall's `effort_aliases` per model id: a level the template refuses and the level it runs instead."""
+    toml = tomllib.loads(BLACKWALL_MODELS.read_text()) if BLACKWALL_MODELS.exists() else {}
+    return {model_id: dict(row["effort_aliases"]) for model_id, row in toml.items() if isinstance(row, dict) and row.get("effort_aliases")}
 
 
 def _engine(meta: dict) -> str:
@@ -283,7 +321,7 @@ def _opencode_entry(meta: dict) -> dict:
     profile = meta["style"]
     entry = {
         "name": meta["name"],
-        "reasoning": True,
+        "reasoning": not _never_thinks(meta),
         "tool_call": True,
         "attachment": meta["vision"],
         "limit": {"context": meta["context"], "output": profile["output"]},
@@ -292,8 +330,8 @@ def _opencode_entry(meta: dict) -> dict:
             "output": ["text"],
         },
     }
-    variants = profile["variants"]()
-    if profile.get("llama_cpp_budget") and meta["llama_cpp"]:
+    variants = {} if _never_thinks(meta) else profile["variants"]()
+    if variants and profile.get("llama_cpp_budget") and meta["llama_cpp"]:
         variants["think"].update(QWEN_BUDGET)
     if variants:
         entry["variants"] = variants
@@ -302,12 +340,16 @@ def _opencode_entry(meta: dict) -> dict:
 
 def _omp_overrides(models: dict[str, dict]) -> dict:
     out = {}
+    aliases = _effort_aliases()
     for model_id, meta in models.items():
         profile = meta["style"]
-        entry = {"name": meta["name"], "reasoning": True}
+        entry = {"name": meta["name"], "reasoning": not _never_thinks(meta)}
         efforts = [level for level in meta["efforts"] if level in OMP_EFFORTS]
         if efforts:
             entry["thinking"] = {"mode": "effort", "efforts": efforts, "requiresEffort": False}
+            effort_map = {level: wire for level, wire in aliases.get(model_id, {}).items() if level in OMP_EFFORTS}
+            if effort_map:
+                entry["thinking"]["effortMap"] = effort_map
         entry["contextWindow"] = meta["context"]
         entry["maxTokens"] = profile["output"]
         entry["input"] = ["text", "image"] if meta["vision"] else ["text"]
@@ -317,7 +359,7 @@ def _omp_overrides(models: dict[str, dict]) -> dict:
             "thinkingFormat": profile["format"],
             "reasoningContentField": "reasoning" if meta["vllm"] else "reasoning_content",
         }
-        if profile["qwen_effort"] and meta["efforts"]:
+        if profile["qwen_effort"] and efforts:
             compat["qwenTemplateReasoningEffort"] = True
         entry["compat"] = compat
         out[model_id] = entry
