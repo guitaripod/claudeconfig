@@ -29,6 +29,12 @@ Per model, llama-swap holds:
                  (`--reasoning off` or enable_thinking false in
                  `--chat-template-kwargs` / LLAMA_ARG_CHAT_TEMPLATE_KWARGS)
 
+Before writing, every model's real chat template (GGUF metadata, a model folder's
+chat_template.jinja / tokenizer_config.json, or `metadata.agent.template`) is
+rendered with each effort omp can send it; a level the template raises on stops
+the run, since it would answer every turn with a 500. Models whose template could
+not be found are named on stderr as unchecked.
+
 A level a template refuses reaches it under another name through blackwall's
 models.toml `effort_aliases` (Qwen4 Think: medium runs high), the one place that
 says so; omp gets it as `thinking.effortMap`, so a client asking for medium, as
@@ -51,6 +57,9 @@ import tomllib
 from pathlib import Path
 
 import yaml
+from jinja2 import TemplateError, nodes
+from jinja2.ext import Extension, loopcontrols
+from jinja2.sandbox import ImmutableSandboxedEnvironment
 
 LLAMA_SWAP = Path.home() / ".config/llama-swap/config.yaml"
 OPENCODE_LOCAL = Path.home() / ".config/opencode/opencode.local.json"
@@ -254,6 +263,7 @@ def _discover(config_path: Path) -> dict[str, dict]:
             "context": int(agent.get("context") or _context_length(cmd)),
             "vision": agent.get("vision", True),
             "efforts": agent.get("efforts", profile["efforts"]),
+            "template_source": _template_source(entry, config.get("macros") or {}, agent.get("template")),
         }
         if _never_thinks(models[model_id]) and not _defaults_thinking_off(entry):
             raise SystemExit(
@@ -262,6 +272,178 @@ def _discover(config_path: Path) -> dict[str, dict]:
                 'LLAMA_ARG_CHAT_TEMPLATE_KWARGS={"enable_thinking":false} to its env'
             )
     return models
+
+
+def _expand_macros(text: str, macros: dict) -> str:
+    """A llama-swap command with its ${macro} references filled in, the way llama-swap launches it."""
+    for _ in range(5):
+        expanded = re.sub(r"\$\{([\w-]+)\}", lambda m: str(macros.get(m.group(1), m.group(0))), text)
+        if expanded == text:
+            break
+        text = expanded
+    return text
+
+
+def _template_source(entry: dict, macros: dict, override: str | None) -> Path | None:
+    """Where the chat template a model's server renders lives: a GGUF, a model folder, or a template file."""
+    if override:
+        return Path(override).expanduser()
+    cmd = _expand_macros(entry.get("cmd", ""), macros)
+    explicit = re.search(r"--chat-template-file[= ]+(\S+)", cmd)
+    if explicit:
+        return Path(explicit.group(1))
+    named = re.search(r"--chat-template[= ]+(\S+)", cmd)
+    if named:
+        builtin = Path(named.group(1))
+        return builtin if builtin.is_file() else None
+    gguf = re.search(r"(?:^|\s)(?:-m|--model)[= ]+(\S+\.gguf)", cmd)
+    if gguf:
+        return Path(gguf.group(1))
+    for token in cmd.split():
+        if re.fullmatch(r"[\w.-]+/[\w.-]+", token) and not token.startswith(("-", "/")):
+            snapshots = sorted(Path("/mnt/nvme8tb/hf/hub", f"models--{token.replace('/', '--')}", "snapshots").glob("*"))
+            if snapshots:
+                return snapshots[-1]
+    for token in cmd.split():
+        script = Path(token)
+        if script.suffix == ".sh" and script.is_file():
+            folder = _script_model_folder(script)
+            if folder:
+                return folder
+    return None
+
+
+def _script_model_folder(script: Path) -> Path | None:
+    """The chat template file or model folder a launcher script serves, following its VAR=value lines.
+
+    `${VAR:-default}` takes its default, as it does when llama-swap starts the script. A
+    container path such as /models/x that does not exist on the host is looked up as
+    models/x next to the script, which is how the SGLang launchers mount their weights.
+    """
+    text = "\n".join(line for line in script.read_text().splitlines() if not line.lstrip().startswith("#"))
+    variables: dict[str, str] = {}
+
+    def expand(value: str) -> str:
+        return re.sub(
+            r"\$\{(\w+)(?::-([^}]*))?\}|\$(\w+)",
+            lambda m: variables.get(m.group(1) or m.group(3), m.group(2) if m.group(2) is not None else m.group(0)),
+            value,
+        )
+
+    for name, value in re.findall(r'^\s*([A-Z_][A-Z0-9_]*)="?([^"\n]*?)"?\s*$', text, re.M):
+        variables[name] = expand(value)
+    for flag in ("--chat-template", "--model-path"):
+        match = re.search(rf'{flag}[= ]+"?([^"\s]+)"?', text)
+        if not match:
+            continue
+        raw = Path(expand(match.group(1)))
+        mounted = [script.parent / "models" / raw.name] if flag == "--model-path" else []
+        for candidate in (raw, *mounted):
+            if "$" not in str(candidate) and candidate.exists():
+                return candidate
+    return None
+
+
+_TEMPLATES: dict[Path, str | None] = {}
+
+
+def _read_chat_template(source: Path) -> str | None:
+    """The chat template text at a GGUF, a model folder or a template file, read once per path."""
+    if source in _TEMPLATES:
+        return _TEMPLATES[source]
+    text = None
+    if source.suffix == ".gguf" and source.is_file():
+        import gguf
+
+        field = gguf.GGUFReader(source).fields.get("tokenizer.chat_template")
+        text = field.contents() if field else None
+    elif source.is_dir():
+        if (source / "chat_template.jinja").is_file():
+            text = (source / "chat_template.jinja").read_text()
+        elif (source / "tokenizer_config.json").is_file():
+            template = json.loads((source / "tokenizer_config.json").read_text()).get("chat_template")
+            text = template if isinstance(template, str) else None
+    elif source.is_file():
+        text = source.read_text()
+    _TEMPLATES[source] = text
+    return text
+
+
+class _GenerationTag(Extension):
+    """Hugging Face's {% generation %} block, which only marks assistant tokens for training masks."""
+
+    tags = {"generation"}
+
+    def parse(self, parser) -> list[nodes.Node]:
+        next(parser.stream)
+        return parser.parse_statements(("name:endgeneration",), drop_needle=True)
+
+
+class _TemplateRefusal(Exception):
+    pass
+
+
+def _raise_exception(message: str) -> None:
+    raise _TemplateRefusal(message)
+
+
+def _render(template: str, **kwargs) -> str | None:
+    """Render a chat template on a one-turn chat; the refusal message when it raises, None when it renders."""
+    env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True, extensions=[loopcontrols, _GenerationTag])
+    env.globals.update(raise_exception=_raise_exception, strftime_now=lambda fmt: "")
+    env.filters["tojson"] = lambda value, **_: json.dumps(value, ensure_ascii=False)
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    try:
+        env.from_string(template).render(
+            messages=messages, add_generation_prompt=True, bos_token="", eos_token="", tools=None, **kwargs
+        )
+    except _TemplateRefusal as refusal:
+        return str(refusal) or "raise_exception with no message"
+    return None
+
+
+def _wire_efforts(meta: dict, aliases: dict[str, str]) -> set[str]:
+    """Every reasoning_effort value omp can put on the wire for a model: its levels plus their aliases."""
+    efforts = [level for level in meta["efforts"] if level in OMP_EFFORTS]
+    if not efforts:
+        return set()
+    return {aliases.get(level, level) for level in efforts} | {
+        wire for level, wire in aliases.items() if level in OMP_EFFORTS
+    }
+
+
+def _effort_check(models: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """Efforts a model's own chat template refuses, and the models whose template could not be read."""
+    problems, unchecked = [], []
+    aliases = _effort_aliases()
+    for model_id, meta in models.items():
+        wire = _wire_efforts(meta, aliases.get(model_id, {}))
+        if not wire and not _never_thinks(meta):
+            continue
+        source = meta["template_source"]
+        try:
+            template = _read_chat_template(source) if source else None
+        except Exception as error:
+            template = None
+            print(f"warning: {model_id}: could not read {source}: {error}", file=sys.stderr)
+        if template is None:
+            unchecked.append(model_id)
+            continue
+        try:
+            if _never_thinks(meta):
+                refusal = _render(template, enable_thinking=False)
+                if refusal is not None:
+                    problems.append(f"{model_id}: its template refuses thinking off: {refusal}")
+                continue
+            if "reasoning_effort" not in template:
+                continue
+            for level in sorted(wire):
+                refusal = _render(template, enable_thinking=True, reasoning_effort=level)
+                if refusal is not None:
+                    problems.append(f"{model_id}: omp can send reasoning_effort {level!r}, which its template refuses: {refusal}")
+        except (TemplateError, TypeError, ValueError, KeyError, AttributeError) as error:
+            unchecked.append(f"{model_id} ({type(error).__name__}: {error})")
+    return problems, unchecked
 
 
 def _never_thinks(meta: dict) -> bool:
@@ -418,6 +600,17 @@ def main() -> int:
         return 1
 
     models = _discover(args.config)
+    problems, unchecked = _effort_check(models)
+    if unchecked:
+        print("warning: efforts unchecked, no readable chat template:", ", ".join(unchecked), file=sys.stderr)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        print(
+            "fix: narrow metadata.agent.efforts in llama-swap's config, or alias the level to one the "
+            "template takes with effort_aliases in blackwall's models.toml",
+            file=sys.stderr,
+        )
+        return 1
     print("agent models:", ", ".join(f"{meta['name']} ({mid})" for mid, meta in models.items()))
     for line in _naming_warnings(args.config) + _blackwall_drift(models):
         print("warning:", line, file=sys.stderr)
