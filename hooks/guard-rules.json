@@ -21,6 +21,13 @@
       ],
       "ignoreCase": false,
       "refusal": "opencode-serve must never be restarted, stopped or killed from a session: it kills the in-flight turn. Make the change, then tell Marcus to hit restart in the Tailscode app."
+    },
+    {
+      "all": [
+        "(^|[;&|(`!\"'{]|(^|[ \t])(while|until|if|then|do|else|elif|exec|sudo|nice|watch|xargs|timeout[ \t]+[0-9.]+[smhd]?))[ \t]*([^ \t;&|\"']*/)?(pgrep|pkill)([ \t]+-[^ \t;&|]+)*[ \t]+(-[A-Za-z]*f[A-Za-z]*|--full)([ \t]+-[^ \t;&|]+)*[ \t]+(\"[^\"$^[][^\"$[]*\"|'[^'^[][^'[]*'|[^-\"'$^ \t;&|[][^ \t;&|[$]*)([ \t;&|)]|$)"
+      ],
+      "ignoreCase": false,
+      "refusal": "pgrep -f and pkill -f find the shell running this very command: it runs as bash -c with the command in its arguments, so the pattern matches that shell, a wait loop on it never ends and a pkill kills itself. Bracket one letter so the pattern stops matching its own text (pgrep -f '[W]hiteRecomp --build'), anchor it to the program's path ('^/usr/bin/foo'), or wait on a PID you started (tail --pid=\"$pid\" -f /dev/null)."
     }
   ]
 }
