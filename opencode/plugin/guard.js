@@ -5,7 +5,7 @@ import { join } from "node:path"
 /// What may not run and why, read from the one file the Claude Code guard reads too.
 const RULES = JSON.parse(readFileSync(join(homedir(), "claudeconfig", "hooks", "guard-rules.json"), "utf8")).rules.map(
   (rule) => ({
-    all: rule.all.map((pattern) => new RegExp(pattern, rule.ignoreCase ? "i" : "")),
+    all: rule.all.map((pattern) => new RegExp(pattern, rule.ignoreCase ? "im" : "m")),
     refusal: rule.refusal,
   }),
 )
