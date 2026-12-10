@@ -15,6 +15,12 @@ Real devices first, simulators only for sizes Marcus doesn't own (say so when yo
 - **iPad Pro 11-inch M1** (usually landscape, wired, always on) and **iPad mini A20 Pro** (usually upright, wireless): see the `ipados` skill.
 A development profile must list every device it installs on: register the UDID and re-mint the profile (below) when one is missing. Never uninstall an app from a device; clean up build products and simulators after every test.
 
+## Simulators run slim
+Simulators on this Mac run `simslim` (`brew install mobai-app/tap/simslim`): a stock boot starts ~180 background daemons and costs ~3.5 GB, a slim one ~0.7 GB. `simslim watch` keeps it that way from a LaunchAgent (`com.marcus.simslim-watch`, profile `~/claudeconfig/simslim/dev.json`), which seeds the disable overrides into every shut-down simulator and slims booted ones without a reboot; `store` (StoreKit, push) and `search` (Spotlight, Files recents) stay on.
+- A test needs a service back: `simslim enable <udid> icloud` (live, no reboot), check with `simslim doctor <udid> --requires storekit,universal-links` before a suite.
+- Stock again: `simslim off <udid>`. `simslim list` shows `154/173 slim` per device; the disables live in that simulator's own launchd store, so the Mac is untouched.
+- By design: home-screen widgets render as skeletons, Live Activities stop updating, and Siri, Photos analysis, iCloud sync, Mail/Calendar sync and Family Sharing are off. App screenshots, fold poses and UI automation are unaffected; `xcrun simctl io … screenshot` is pixel-identical.
+
 ## From the Mac: manual signing + devicectl
 Automatic signing usually has no Xcode account configured. Sign manually via the ASC API: match a keychain `Apple Development` cert by SHA-1, register the device UDID, mint an `IOS_APP_DEVELOPMENT` profile for the bundle (inherits capabilities such as Sign in with Apple), and scope `CODE_SIGN_IDENTITY[sdk=iphoneos*]` + `PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]` to the app target's config only (global xcodebuild overrides break SPM targets like RevenueCat/Lottie). Install + launch with `devicectl`. Pull the app's log with the `ios-device-logs` skill.
 
