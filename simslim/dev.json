@@ -1,5 +1,9 @@
 {
   "name": "dev",
-  "description": "Simulators for Marcus's app work: keep StoreKit/push and Spotlight/Files pickers, drop the rest",
-  "except": ["store", "search"]
+  "description": "Simulators for Marcus's app work: keep StoreKit/push, Spotlight/Files pickers and the Photos library, drop the rest",
+  "except": [
+    "store",
+    "search",
+    "photos"
+  ]
 }
