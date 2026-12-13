@@ -28,10 +28,10 @@ The output is a folder he can post from without editing: `marketing/announce-<ve
 - Look at every card at phone size before handing the folder over.
 
 ## Deliver
-- If he has a Typefully API key mounted as `TYPEFULLY_API_KEY` (`1password-environments` skill), create the thread as a Typefully draft with its media and `publish_at`. Never set it to publish without his word.
-- Otherwise hand over the folder path. He posts the thread from the X app: post 1, then reply to it with each later post.
-- The X API has no endpoint for post drafts or for scheduling. It can create an X Article draft (`POST /2/articles/draft`, with his OAuth user token) for a long-form "what the app is" page, which makes sense only for a major launch.
-- Time it for his audience, which is mostly US developers. 16:00 UTC is a good slot, and only once the store page shows the new version. He should answer replies for the first two hours.
+- It posts itself from arch with `unrager post` (his browser session, free): `~/claudeconfig/scripts/announce-when-live schedule <app-id> <version> <thread.md> <YYYY-MM-DD>` on arch arms a timer for 16:00 UTC that day, which waits until the US store shows the version, posts only between 13:00 and 20:00 UTC and disables itself. Check the thread first with `unrager post --dry-run <thread.md>`; `announce-when-live status` lists what is armed. The thread file uses unrager's format: a `## N` heading per post, its text, `Media:` and one `Alt:` line per image.
+- Arm it only once he has approved the thread text; a public post goes out on his word.
+- Time it for his audience, which is mostly US developers: 16:00 UTC, only once the store page shows the new version. He should answer replies for the first two hours.
+- A test post is deleted through unrager-serve on arch: `curl -X DELETE http://127.0.0.1:7777/api/tweets/<id>`.
 
 ## Commit
 Commit the folder to the app's repo in its own commit ("Add the <App> <version> announcement thread"). Do this before posting day, so the text is reviewed against the build that ships.

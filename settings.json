@@ -23,7 +23,7 @@
     ],
     "defaultMode": "default"
   },
-  "model": "fable",
+  "model": "haiku",
   "availableModels": [
     "opus",
     "sonnet",
