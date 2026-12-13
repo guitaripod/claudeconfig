@@ -1,0 +1,113 @@
+#!/bin/bash
+set -u
+
+usage() {
+  cat <<'EOF'
+announce-when-live: post an app's release thread on X once the App Store shows the version.
+
+  announce-when-live schedule APP_ID VERSION THREAD.md YYYY-MM-DD   arm a user timer (Linux, systemd) for 16:00 UTC that day
+  announce-when-live run APP_ID VERSION THREAD.md                   poll the store, then post with unrager
+  announce-when-live status [APP_ID VERSION]                        the armed timers, or one release's log
+  announce-when-live cancel APP_ID VERSION                          disarm one release
+
+run waits until the iTunes lookup for APP_ID (US store) reads VERSION, posts only between 13:00 and
+20:00 UTC, gives up after 3 days, then runs `unrager post THREAD.md`, marks the release posted and
+disables its timer. ANNOUNCE_DRY_RUN=1 passes --dry-run to unrager and skips the store wait.
+EOF
+}
+
+state_dir() { echo "$HOME/.local/state/announce/$1-$2"; }
+unit_name() { echo "announce-$1-$(echo "$2" | tr '.' '-')"; }
+
+store_version() {
+  curl -fsS "https://itunes.apple.com/lookup?id=$1&country=us" \
+    | python3 -c 'import json,sys; r=json.load(sys.stdin)["results"]; print(r[0]["version"] if r else "")' 2>/dev/null
+}
+
+run() {
+  local app=$1 version=$2 thread=$3
+  local dir; dir=$(state_dir "$app" "$version")
+  mkdir -p "$dir"
+  exec >>"$dir/run.log" 2>&1
+  [ -f "$dir/posted" ] && { echo "$(date -u) already posted"; exit 0; }
+  [ -f "$thread" ] || { echo "$(date -u) no thread at $thread"; exit 1; }
+  if [ "${ANNOUNCE_DRY_RUN:-0}" = 1 ]; then
+    ~/.cargo/bin/unrager post --dry-run "$thread"
+    exit $?
+  fi
+  local deadline=$(( $(date +%s) + 3 * 86400 ))
+  while :; do
+    local live hour
+    live=$(store_version "$app")
+    hour=$(date -u +%H)
+    echo "$(date -u) store version=$live hour=$hour"
+    if [ "$live" = "$version" ] && [ "$hour" -ge 13 ] && [ "$hour" -lt 20 ]; then break; fi
+    [ "$(date +%s)" -gt "$deadline" ] && { echo "gave up: $version not live in a posting window within 3 days"; exit 1; }
+    sleep 600
+  done
+  if ~/.cargo/bin/unrager post "$thread"; then
+    touch "$dir/posted"
+    systemctl --user disable --now "$(unit_name "$app" "$version").timer" 2>/dev/null
+    echo "$(date -u) posted"
+  else
+    echo "$(date -u) unrager post failed; finish with: unrager post --reply-to <last id> --from <N> $thread"
+    exit 1
+  fi
+}
+
+schedule() {
+  local app=$1 version=$2 thread day=$4
+  thread=$(realpath "$3") || { echo "no thread at $3"; exit 1; }
+  command -v systemctl >/dev/null || { echo "schedule needs systemd (run it on arch)"; exit 1; }
+  ~/.cargo/bin/unrager post --dry-run "$thread" >/dev/null || { echo "unrager rejects $thread; run: unrager post --dry-run $thread"; exit 1; }
+  local unit units=~/.config/systemd/user self
+  unit=$(unit_name "$app" "$version")
+  self=$(realpath "$0")
+  mkdir -p "$units"
+  cat >"$units/$unit.service" <<EOF
+[Unit]
+Description=Post the $version release thread of App Store app $app once the store shows it
+
+[Service]
+Type=oneshot
+ExecStart=$self run $app $version $thread
+TimeoutStartSec=4d
+EOF
+  cat >"$units/$unit.timer" <<EOF
+[Unit]
+Description=Arm the $version release thread of App Store app $app
+
+[Timer]
+OnCalendar=$day 16:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl --user daemon-reload && systemctl --user enable --now "$unit.timer" >/dev/null
+  systemctl --user list-timers "$unit.timer" --no-pager | sed -n 2p
+}
+
+status() {
+  if [ $# -eq 2 ]; then
+    tail -n 20 "$(state_dir "$1" "$2")/run.log" 2>/dev/null || echo "no log yet"
+  else
+    systemctl --user list-timers 'announce-*' --no-pager 2>/dev/null
+  fi
+}
+
+cancel() {
+  local unit; unit=$(unit_name "$1" "$2")
+  systemctl --user disable --now "$unit.timer" 2>/dev/null
+  rm -f ~/.config/systemd/user/"$unit".{service,timer}
+  systemctl --user daemon-reload
+  echo "cancelled $unit"
+}
+
+case "${1:-}" in
+  run) [ $# -eq 4 ] || { usage; exit 2; }; run "$2" "$3" "$4" ;;
+  schedule) [ $# -eq 5 ] || { usage; exit 2; }; schedule "$2" "$3" "$4" "$5" ;;
+  status) shift; status "$@" ;;
+  cancel) [ $# -eq 3 ] || { usage; exit 2; }; cancel "$2" "$3" ;;
+  *) usage; [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; exit $? ;;
+esac
