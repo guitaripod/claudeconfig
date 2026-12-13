@@ -13,8 +13,9 @@ The output is a folder he can post from without editing: `marketing/announce-<ve
 - **Major or first release:** a thread of 6 to 9 posts that introduces the whole app as if it were new, not only what changed. Use one post per pillar of the store description, in the description's order.
 
 ## Write it
-- Sources are the store description and What's New for this version (`store/metadata/*/version/<v>/en-US.json`), checked against the build. Prices come from `store/products.json`. Never write a claim the build doesn't make.
-- Post 1 must make sense alone: why the app exists, in his voice ("I built…"), then the one moment it's for. If someone only reads this post, they should still get the app.
+- The story comes from how Marcus actually uses the app, not from the store listing; the thread doesn't have to follow the store. Read his own use first: session prompts, the app's data, the journal. Count it, and lead with a real number and his real requests, shortened. For Tailscode that means the Claude Code transcripts started through it on both machines (`~/.claude/projects/*agentapi-workdir*`): building apps, but also running his PC and games, media chores, and screenshots sent as questions.
+- Features, facts and prices come from the store description and What's New for this version (`store/metadata/*/version/<v>/en-US.json`) and `store/products.json`, checked against the build. Never write a claim the build doesn't make.
+- Post 1 must make sense alone: why the app exists, in his voice ("I built…"), then what it has become for him. If someone only reads this post, they should still get the app.
 - Every post after that covers one pillar. Name what it does as a verb plus an outcome, then give at most two supporting facts. Stay under 280 characters, counting a URL as 23, so the post works without Premium. Check the counts with a script.
 - Price and the link go in the last post only, as the store's own URL (`apps.apple.com/app/id…`). Use no other links, no hashtags, no @-mentions and no em dashes. Write in the first person singular.
 - Don't use the same opening, structure or sign-off as his last announcement, because repeated text gets marked as copypasta.
