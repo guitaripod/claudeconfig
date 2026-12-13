@@ -17,6 +17,7 @@ The output is a folder he can post from without editing: `marketing/announce-<ve
 - Features, facts and prices come from the store description and What's New for this version (`store/metadata/*/version/<v>/en-US.json`) and `store/products.json`, checked against the build. Never write a claim the build doesn't make.
 - Post 1 must make sense alone: why the app exists, in his voice ("I built…"), then what it has become for him. If someone only reads this post, they should still get the app.
 - Every post after that covers one pillar. Name what it does as a verb plus an outcome, then give at most two supporting facts. Stay under 280 characters, counting a URL as 23, so the post works without Premium. Check the counts with a script.
+- Every claim is genuine: something Marcus does himself, in his voice. Never sell a feature he doesn't use (Tailscode's approvals: he runs without them), and keep cards that center one out of the thread. Write the way his own posts of the last 30 days read (`unrager user guitaripod -n 400 --max-pages 25 --json`): for 2026-12 that was lowercase, a median of 65 characters, no marketing words.
 - Price and the link go in the last post only, as the store's own URL (`apps.apple.com/app/id…`). Use no other links, no hashtags, no @-mentions and no em dashes. Write in the first person singular.
 - Don't use the same opening, structure or sign-off as his last announcement, because repeated text gets marked as copypasta.
 
