@@ -12,8 +12,9 @@ Per model, llama-swap holds:
                words, at most 16 characters, Title Case, taken from the
                descriptor (Bolt, Super, Pennyroyal). Engine, quant and context
                never go in it.
-  description  the full descriptor, `Family Size · [Uncensored ·] Engine · Quant
-               · Speculation · Context`. blackwall's models.toml `name` repeats it.
+  description  the full descriptor, `Family · [Uncensored ·] Engine · Quant
+               · Speculation · Context`, Family being the model's name as its
+               author wrote it (the hf_id repo name without GGUF/NVFP4/MLX). blackwall's models.toml `name` repeats it.
   metadata.agent
     style        qwen | muse | nemotron | gptoss | flint, picks the thinking variants
     opencode_id  the id opencode pins in sessions, when it differs from the id
@@ -235,8 +236,6 @@ def _naming_warnings(config_path: Path) -> list[str]:
         if not _is_codename(name):
             warnings.append(f"{model_id}: name {name!r} is not a one or two word Title Case codename of at most {NAME_LIMIT} characters")
         description = entry.get("description") or ""
-        if name and f" · {name} ·" in description:
-            warnings.append(f"{model_id}: description repeats the codename {name!r}; it names family, size, engine, quant, speculation and context only")
         if not description:
             warnings.append(f"{model_id}: missing `description` (the full descriptor)")
         if name in names:
@@ -584,7 +583,25 @@ def _blackwall_drift(models: dict[str, dict]) -> list[str]:
         have = (toml.get(model_id) or {}).get("name")
         if have != meta["description"]:
             drift.append(f"{model_id}: models.toml name is {have!r}, descriptor is {meta['description']!r}")
+    for model_id, entry in toml.items():
+        if not isinstance(entry, dict) or not entry.get("hf_id") or not entry.get("name"):
+            continue
+        family = entry["name"].split(" · ")[0]
+        author = _author_name(entry["hf_id"])
+        if family.lower() != author.lower():
+            drift.append(f"{model_id}: descriptor family {family!r} is not the author's name {author!r} (from {entry['hf_id']})")
     return drift
+
+
+PACKAGING_WORDS = {"gguf", "nvfp4", "fp8", "mlx", "4bit", "q8", "mtp"}
+
+
+def _author_name(hf_id: str) -> str:
+    """The model's name as its author wrote it: the repository name without trailing packaging words (GGUF, NVFP4, MLX…)."""
+    parts = hf_id.split("/")[-1].split("-")
+    while len(parts) > 1 and parts[-1].lower() in PACKAGING_WORDS:
+        parts.pop()
+    return "-".join(parts)
 
 
 def _json_text(data: dict) -> str:
