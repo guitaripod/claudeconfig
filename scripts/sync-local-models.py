@@ -81,6 +81,7 @@ ENGINE_PROVIDERS = {
     "llama.cpp": ("llama-server", "Llama Server (local)"),
     "vLLM": ("llama-server", "Llama Server (local)"),
     "SGLang": ("sglang", "SGLang (local)"),
+    "qwengine": ("llama-server", "Llama Server (local)"),
 }
 OWNED_PROVIDERS = {provider_id for provider_id, _ in ENGINE_PROVIDERS.values()}
 NAME_LIMIT = 16
@@ -206,14 +207,20 @@ def _launcher_sources(cmd: str) -> list[str]:
 
 
 def _is_codename(name: str) -> bool:
-    return 1 <= len(name.split()) <= 2 and len(name) <= NAME_LIMIT and "·" not in name
+    words = name.split()
+    return (
+        1 <= len(words) <= 2
+        and len(name) <= NAME_LIMIT
+        and "·" not in name
+        and not any(word[0].islower() for word in words)
+    )
 
 
 def _check_name(model_id: str, name: str) -> None:
     """Refuse a picker name that breaks the codename rule."""
     if not _is_codename(name):
         raise SystemExit(
-            f"{model_id}: name {name!r} must be a one or two word codename of at most "
+            f"{model_id}: name {name!r} must be a one or two word Title Case codename of at most "
             f"{NAME_LIMIT} characters; put the full descriptor in `description`"
         )
 
@@ -226,8 +233,11 @@ def _naming_warnings(config_path: Path) -> list[str]:
     for model_id, entry in (config.get("models") or {}).items():
         name = entry.get("name") or ""
         if not _is_codename(name):
-            warnings.append(f"{model_id}: name {name!r} is not a one or two word codename of at most {NAME_LIMIT} characters")
-        if not entry.get("description"):
+            warnings.append(f"{model_id}: name {name!r} is not a one or two word Title Case codename of at most {NAME_LIMIT} characters")
+        description = entry.get("description") or ""
+        if name and f" · {name} ·" in description:
+            warnings.append(f"{model_id}: description repeats the codename {name!r}; it names family, size, engine, quant, speculation and context only")
+        if not description:
             warnings.append(f"{model_id}: missing `description` (the full descriptor)")
         if name in names:
             warnings.append(f"{model_id}: name {name!r} is already used by {names[name]}")
