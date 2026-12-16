@@ -38,6 +38,8 @@ KINDS = {
     'logo': ('logos', {}),
     'icon': ('icons', {}),
 }
+_ART_SUFFIXES = ('p.png', 'p.jpg', '.png', '.jpg', '_hero.png', '_hero.jpg',
+                 '_logo.png', '_logo.jpg', '_icon.png', '_icon.jpg', '_icon.ico')
 
 
 def api_key(explicit: str | None) -> str:
@@ -170,6 +172,10 @@ def cmd_install(args):
               '(steam_shortcut.py set-icon)')
     else:
         print('icon: none available')
+    linked = _link_gameid(grid, args.appid)
+    if linked:
+        print('gameid links (Steam renders these, not the appid names): '
+              + ', '.join(linked))
 
 
 AUDIT_KINDS = {
@@ -182,12 +188,33 @@ AUDIT_KINDS = {
 }
 
 
-def _art_file(grid: str, appid: int, suffixes) -> str | None:
+def _art_file(grid: str, appid: int, suffixes, gameid: bool = False) -> str | None:
+    key = S.rungameid(appid) if gameid else appid
     for s in suffixes:
-        p = os.path.join(grid, f'{appid}{s}')
+        p = os.path.join(grid, f'{key}{s}')
         if os.path.isfile(p) and os.path.getsize(p) > 0:
             return p
     return None
+
+
+def _link_gameid(grid: str, appid: int) -> list[str]:
+    """Steam renders non-Steam grid art from the gameid name
+    (appid<<32|0x02000000), not the appid hash. install writes the appid-named files,
+    so without these links Steam falls back to a letterboxed auto-crop of the wide
+    capsule. Symlink each real appid art file to its gameid name. Returns the names
+    linked."""
+    gid = S.rungameid(appid)
+    s = str(appid)
+    linked = []
+    for sfx in _ART_SUFFIXES:
+        src = os.path.join(grid, f'{s}{sfx}')
+        if os.path.islink(src) or not os.path.isfile(src):
+            continue
+        tgt = os.path.join(grid, f'{gid}{sfx}')
+        if not os.path.exists(tgt):
+            os.symlink(f'{s}{sfx}', tgt)
+            linked.append(f'{gid}{sfx}')
+    return linked
 
 
 def _icon_source(grid: str, appid: int) -> str | None:
@@ -205,12 +232,15 @@ def _icon_source(grid: str, appid: int) -> str | None:
 
 
 def cmd_audit(args):
-    """Report which non-Steam shortcuts are missing artwork, optionally filling icons.
+    """Report which non-Steam shortcuts are missing artwork, optionally fixing it.
 
-    Only the two icon forms can be synthesised locally; a missing capsule, hero or logo
-    is a real gap that needs `install` against a SteamGridDB game id. The `icon` field in
-    shortcuts.vdf is checked too — a `<appid>_icon.ico` on disk that nothing points at
-    still leaves the library entry blank.
+    Completeness is judged on the gameid-named files Steam actually renders
+    (appid<<32|0x02000000), not the appid hash install writes — so a gap shows even
+    when the appid art exists. `--fix-links` creates those gameid symlinks from
+    existing appid art; `--fix-icons` synthesises missing _icon.png/_icon.ico. A
+    missing capsule/hero/logo is a real gap that needs `install` against a SteamGridDB
+    game id. The `icon` field in shortcuts.vdf is checked too — a `<appid>_icon.ico` on
+    disk that nothing points at still leaves the library entry blank.
     """
     grid = S.grid_dir(args.user)
     tree, _, _ = S.load_shortcuts(args.user)
@@ -219,17 +249,18 @@ def cmd_audit(args):
     for _, (_, e) in ents.items():
         appid = S.entry_appid(e)
         name = e.get('AppName', ('str', '?'))[1]
-        missing = [k for k, sfx in AUDIT_KINDS.items() if not _art_file(grid, appid, sfx)]
-        if args.fix_icons and {'icon_png', 'icon_ico'} & set(missing):
+        if args.fix_icons and _icon_source(grid, appid):
             src = _icon_source(grid, appid)
-            if src:
-                if 'icon_png' in missing:
-                    magick(f'{src}[0]', '-background', 'none', '-alpha', 'on',
-                           '-resize', '256x256', os.path.join(grid, f'{appid}_icon.png'))
-                    missing.remove('icon_png')
-                if 'icon_ico' in missing:
-                    make_ico(src, os.path.join(grid, f'{appid}_icon.ico'))
-                    missing.remove('icon_ico')
+            if not _art_file(grid, appid, AUDIT_KINDS['icon_png']):
+                magick(f'{src}[0]', '-background', 'none', '-alpha', 'on',
+                       '-resize', '256x256', os.path.join(grid, f'{appid}_icon.png'))
+            if not _art_file(grid, appid, AUDIT_KINDS['icon_ico']):
+                make_ico(src, os.path.join(grid, f'{appid}_icon.ico'))
+        if args.fix_links:
+            for ln in _link_gameid(grid, appid):
+                print(f'  linked {ln}')
+        missing = [k for k, sfx in AUDIT_KINDS.items()
+                   if not _art_file(grid, appid, sfx, gameid=True)]
         icon_field = e.get('icon', ('str', ''))[1]
         if not (icon_field and os.path.isfile(icon_field)):
             missing.append('icon_field')
@@ -260,7 +291,7 @@ def main():
     v.set_defaults(fn=cmd_preview)
 
     i = sub.add_parser('install')
-    i.add_argument('--appid', required=True)
+    i.add_argument('--appid', type=int, required=True)
     i.add_argument('--game', type=int, required=True)
     i.add_argument('--pick', help='e.g. grid=2,hero=1,icon=3 (1-based, default 1)')
     i.set_defaults(fn=cmd_install)
@@ -268,6 +299,8 @@ def main():
     a = sub.add_parser('audit')
     a.add_argument('--fix-icons', action='store_true',
                    help='synthesise missing _icon.png/_icon.ico from existing art')
+    a.add_argument('--fix-links', action='store_true',
+                   help='create the gameid symlinks Steam renders from the appid art')
     a.set_defaults(fn=cmd_audit)
 
     args = p.parse_args()
