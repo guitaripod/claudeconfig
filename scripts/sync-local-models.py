@@ -22,8 +22,10 @@ Per model, llama-swap holds:
     context      overrides the window read from the launch command
     vision       false for a text-only model
     main         true on exactly one model: the machine's main local model. It
-                 becomes omp's default and smol role, its compaction threshold
-                 and delegate's local tier; llama-keepwarm also reads this flag
+                 becomes omp's default and smol role, its compaction threshold,
+                 delegate's local tier and the model field of qbt-sorter, nouto,
+                 nalka, rounds, shotcaller, unrager and crucible-server;
+                 llama-keepwarm also reads this flag
     efforts      omp effort levels, [] for none; "none" here means the timer
                  can switch thinking off and is implied by requiresEffort, so
                  omp's schema never sees it. ["none"] alone is a model that
@@ -73,6 +75,14 @@ OPENCODE_SHARED = Path.home() / ".config/opencode/opencode.json"
 OMP_MODELS = Path.home() / ".omp/agent/models.yml"
 OMP_CONFIG = Path.home() / ".omp/agent/config.yml"
 DELEGATE_CONFIG = Path.home() / "claudeconfig/delegate/config.yml"
+QBT_SORTER_CONFIG = Path.home() / ".config/qbt-sorter/taxonomy.toml"
+NOUTO_CONFIG = Path.home() / ".config/nouto/selection.toml"
+NALKA_CONFIG = Path.home() / ".config/nalka/config.toml"
+ROUNDS_CONFIG = Path.home() / ".config/rounds/config.toml"
+SHOTCALLER_CONFIG = Path.home() / ".config/shotcaller/shotcaller.toml"
+SHOTCALLER_DEV_CONFIG = Path.home() / ".config/shotcaller/dev.toml"
+UNRAGER_CONFIG = Path.home() / ".config/unrager/filter.toml"
+CRUCIBLE_SERVER_CONFIG = Path.home() / ".config/crucible-server/config.toml"
 OPENCODE_SERVE_ENV = Path.home() / ".config/opencode-serve.env"
 OPENCODE_SERVE = "http://127.0.0.1:4096"
 BLACKWALL_MODELS = Path.home() / ".config/blackwall/models.toml"
@@ -676,6 +686,39 @@ def _delegate_config_text(old: str, main_id: str) -> str:
     raise SystemExit(f"{DELEGATE_CONFIG}: could not find the t1 omp model line")
 
 
+MAIN_MODEL_CONFIGS = (
+    (QBT_SORTER_CONFIG, "model", "name"),
+    (NOUTO_CONFIG, "model", "name"),
+    (NALKA_CONFIG, "llm", "model"),
+    (ROUNDS_CONFIG, "routine.buyers", "llm_model"),
+    (SHOTCALLER_CONFIG, "llm", "model"),
+    (SHOTCALLER_DEV_CONFIG, "llm", "model"),
+    (UNRAGER_CONFIG, "llm", "model"),
+    (CRUCIBLE_SERVER_CONFIG, "model", "name"),
+)
+
+
+def _toml_model_text(path: Path, old: str, section: str, key: str, main_id: str) -> str:
+    """Rewrite one string key in a TOML table, keeping comments and layout."""
+    lines = old.splitlines(keepends=True)
+    current = None
+    pattern = re.compile(rf'^(\s*{re.escape(key)}\s*=\s*)"[^"\n]*"(.*)$')
+    for index, line in enumerate(lines):
+        content = line.rstrip("\r\n")
+        ending = line[len(content):]
+        stripped = content.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            current = stripped[1:-1].strip()
+            continue
+        if current != section:
+            continue
+        match = pattern.match(content)
+        if match:
+            lines[index] = f'{match.group(1)}"{main_id}"{match.group(2)}{ending}'
+            return "".join(lines)
+    raise SystemExit(f"{path}: could not find {key} in [{section}]")
+
+
 def _planned_files(models: dict[str, dict]) -> dict[Path, str]:
     """The new text of every file this script owns, keyed by path."""
     main_id = _main_model(models)
@@ -702,6 +745,9 @@ def _planned_files(models: dict[str, dict]) -> dict[Path, str]:
     planned[OMP_MODELS] = yaml.safe_dump(omp, sort_keys=False, allow_unicode=True)
     planned[OMP_CONFIG] = _omp_config_text(OMP_CONFIG.read_text(), main_id)
     planned[DELEGATE_CONFIG] = _delegate_config_text(DELEGATE_CONFIG.read_text(), main_id)
+    for path, section, key in MAIN_MODEL_CONFIGS:
+        if path.exists():
+            planned[path] = _toml_model_text(path, path.read_text(), section, key, main_id)
     return planned
 
 
