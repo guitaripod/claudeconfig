@@ -21,6 +21,9 @@ Per model, llama-swap holds:
     opencode     false keeps the model out of opencode
     context      overrides the window read from the launch command
     vision       false for a text-only model
+    main         true on exactly one model: the machine's main local model. It
+                 becomes omp's default and smol role, its compaction threshold
+                 and delegate's local tier; llama-keepwarm also reads this flag
     efforts      omp effort levels, [] for none; "none" here means the timer
                  can switch thinking off and is implied by requiresEffort, so
                  omp's schema never sees it. ["none"] alone is a model that
@@ -68,6 +71,8 @@ LLAMA_SWAP = Path.home() / ".config/llama-swap/config.yaml"
 OPENCODE_LOCAL = Path.home() / ".config/opencode/opencode.local.json"
 OPENCODE_SHARED = Path.home() / ".config/opencode/opencode.json"
 OMP_MODELS = Path.home() / ".omp/agent/models.yml"
+OMP_CONFIG = Path.home() / ".omp/agent/config.yml"
+DELEGATE_CONFIG = Path.home() / "claudeconfig/delegate/config.yml"
 OPENCODE_SERVE_ENV = Path.home() / ".config/opencode-serve.env"
 OPENCODE_SERVE = "http://127.0.0.1:4096"
 BLACKWALL_MODELS = Path.home() / ".config/blackwall/models.toml"
@@ -275,6 +280,7 @@ def _discover(config_path: Path) -> dict[str, dict]:
             "opencode_id": agent.get("opencode_id", model_id),
             "context": int(agent.get("context") or _context_length(cmd)),
             "vision": agent.get("vision", True),
+            "main": agent.get("main", False) is True,
             "efforts": agent.get("efforts", profile["efforts"]),
             "template_source": _template_source(entry, config.get("macros") or {}, agent.get("template")),
         }
@@ -284,6 +290,11 @@ def _discover(config_path: Path) -> dict[str, dict]:
                 "default thinking off: add `--reasoning off` to its cmd or "
                 'LLAMA_ARG_CHAT_TEMPLATE_KWARGS={"enable_thinking":false} to its env'
             )
+    mains = [model_id for model_id, meta in models.items() if meta["main"]]
+    if len(mains) != 1:
+        raise SystemExit(
+            f"exactly one agent model must carry metadata.agent.main: true; found {mains or 'none'}"
+        )
     return models
 
 
@@ -608,8 +619,66 @@ def _json_text(data: dict) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def _main_model(models: dict[str, dict]) -> str:
+    return next(model_id for model_id, meta in models.items() if meta["main"])
+
+
+class _IndentedDumper(yaml.SafeDumper):
+    """Indents block sequences by two spaces, keeping hand-written YAML readable."""
+
+    def increase_indent(self, flow: bool = False, indentless: bool = False):
+        return super().increase_indent(flow, False)
+
+
+def _omp_config_text(old: str, main_id: str) -> str:
+    config = yaml.safe_load(old)
+    roles = config.setdefault("modelRoles", {})
+    roles["default"] = f"{OMP_PROVIDER}/{main_id}"
+    roles["smol"] = f"{OMP_PROVIDER}/{main_id}"
+    compaction = config.setdefault("compaction", {})
+    thresholds = {
+        key: value
+        for key, value in (compaction.get("modelThresholds") or {}).items()
+        if not key.startswith(f"{OMP_PROVIDER}/")
+    }
+    thresholds[f"{OMP_PROVIDER}/{main_id}"] = "80%"
+    compaction["modelThresholds"] = thresholds
+    return yaml.dump(config, Dumper=_IndentedDumper, sort_keys=False, allow_unicode=True)
+
+
+def _delegate_config_text(old: str, main_id: str) -> str:
+    """Rewrites delegate's t1 omp model in place, keeping the file's comments and layout."""
+    lines = old.splitlines(keepends=True)
+    in_tiers = in_t1 = seen_omp = False
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not in_tiers:
+            if stripped == "tiers:":
+                in_tiers = True
+            continue
+        if line and not line.startswith(" "):
+            break
+        if line.startswith("  t1:"):
+            in_t1 = True
+            continue
+        if in_t1 and line.startswith("  ") and not line.startswith("    "):
+            break
+        if not in_t1:
+            continue
+        if stripped == "- runner: omp":
+            seen_omp = True
+        elif seen_omp and stripped.startswith("model:"):
+            indent = line[: len(line) - len(line.lstrip())]
+            lines[i] = f"{indent}model: {OMP_PROVIDER}/{main_id}\n"
+            return "".join(lines)
+        elif seen_omp and stripped.startswith("- "):
+            seen_omp = False
+    raise SystemExit(f"{DELEGATE_CONFIG}: could not find the t1 omp model line")
+
+
 def _planned_files(models: dict[str, dict]) -> dict[Path, str]:
     """The new text of every file this script owns, keyed by path."""
+    main_id = _main_model(models)
     local = json.loads(OPENCODE_LOCAL.read_text())
     providers = local.setdefault("provider", {})
     groups = _opencode_providers(models)
@@ -631,6 +700,8 @@ def _planned_files(models: dict[str, dict]) -> dict[Path, str]:
     omp = yaml.safe_load(OMP_MODELS.read_text())
     omp["providers"][OMP_PROVIDER]["modelOverrides"] = _omp_overrides(models)
     planned[OMP_MODELS] = yaml.safe_dump(omp, sort_keys=False, allow_unicode=True)
+    planned[OMP_CONFIG] = _omp_config_text(OMP_CONFIG.read_text(), main_id)
+    planned[DELEGATE_CONFIG] = _delegate_config_text(DELEGATE_CONFIG.read_text(), main_id)
     return planned
 
 
@@ -700,6 +771,7 @@ def main() -> int:
         )
         return 1
     print("agent models:", ", ".join(f"{meta['name']} ({mid})" for mid, meta in models.items()))
+    print("main model:", _main_model(models))
     for line in _naming_warnings(args.config) + _blackwall_drift(models):
         print("warning:", line, file=sys.stderr)
 
