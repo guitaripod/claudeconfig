@@ -204,16 +204,21 @@ python3 scripts/steam_shortcut.py set-icon --appid 3828612727 --apply
 To sweep the whole library instead of one entry — "make sure everything has all its art":
 
 ```bash
-python3 scripts/steam_artwork.py audit               # per-shortcut gaps + a total
-python3 scripts/steam_artwork.py audit --fix-icons   # synthesise the two icon forms
+python3 scripts/steam_artwork.py audit                 # per-shortcut gaps + a total
+python3 scripts/steam_artwork.py audit --fix-icons     # synthesise the two icon forms
+python3 scripts/steam_artwork.py audit --fix-links     # create gameid symlinks from appid art
 ```
 
-`--fix-icons` only rebuilds `_icon.png`/`_icon.ico` from art the entry already has (icon →
-portrait → wide; never the logo, which smears at 16px). A missing capsule/hero/logo is a
-real gap and still needs `install` against a game id. Entries added by EmuDeck or
-steam-rom-manager typically ship four art types and exactly one of the two icon forms, so
-this closes most of a library in a single pass. Grid files can be written while Steam runs;
-the `icon` **field** cannot — batch those into one stop/start window.
+`audit` checks the **gameid**-named files (appid<<32 | 0x02000000), not the appid hash —
+Steam renders non-Steam grid art from the gameid name, so the appid files alone leave the
+cover letterboxed. `install` creates the gameid symlinks automatically; `--fix-links` adds
+them retroactively for art that is already on disk. `--fix-icons` only rebuilds
+`_icon.png`/`_icon.ico` from art the entry already has (icon → portrait → wide; never the
+logo, which smears at 16px). A missing capsule/hero/logo is a real gap and still needs
+`install` against a game id. Entries added by EmuDeck or steam-rom-manager typically ship
+four art types and exactly one of the two icon forms, so this closes most of a library in
+a single pass. Grid files can be written while Steam runs; the `icon` **field** cannot —
+batch those into one stop/start window.
 
 The SteamGridDB key already lives at `~/.config/steamgriddb/key` on this box (machine-local,
 never in this repo). The API 403s the default urllib User-Agent, which the script sets.
@@ -296,7 +301,7 @@ crack, the driver, or VRAM contention.
 | --- | --- |
 | `scripts/steamlib.py` | paths, appid/rungameid math, binary+text VDF read/write, Steam stop/start guards |
 | `scripts/steam_shortcut.py` | `list` / `add` / `set-launch` / `set-icon` / `set-proton` / `gameid` |
-| `scripts/steam_artwork.py` | `search` / `preview` / `install` against SteamGridDB, `audit` for library-wide gaps |
+| `scripts/steam_artwork.py` | `search` / `preview` / `install` against SteamGridDB (install links the gameid names Steam renders); `audit` checks those gameid files — `--fix-links`, `--fix-icons` |
 | `scripts/launch_policy.py` | build a launch string per profile, merging existing game args |
 
 All mutating commands are dry-run until `--apply`, and every write leaves a
