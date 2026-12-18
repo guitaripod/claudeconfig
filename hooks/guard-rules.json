@@ -28,6 +28,13 @@
       ],
       "ignoreCase": false,
       "refusal": "pgrep -f and pkill -f find the shell running this very command: it runs as bash -c with the command in its arguments, so the pattern matches that shell, a wait loop on it never ends and a pkill kills itself. Bracket one letter so the pattern stops matching its own text (pgrep -f '[W]hiteRecomp --build'), anchor it to the program's path ('^/usr/bin/foo'), or wait on a PID you started (tail --pid=\"$pid\" -f /dev/null)."
+    },
+    {
+      "all": [
+        "git[^;&|]*([ \t]push[ \t][^;&|]*--no-verify|-c[ \t]*core\\.hookspath=|[ \t]config[ \t][^;&|]*core\\.hookspath[ \t]+[^- \t;&|])"
+      ],
+      "ignoreCase": true,
+      "refusal": "Never push past the pre-push hooks (--no-verify or another core.hooksPath): the midgar arch gate refuses a commit the nightly TestFlight would fail on, and Git LFS uploads its objects there. Fix the error in a new commit and push again (midgar CONVENTIONS.md, Testing)."
     }
   ]
 }
