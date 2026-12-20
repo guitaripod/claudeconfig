@@ -13,6 +13,7 @@ Everything here applies to every session on every machine. Machine-specific rule
 - NEVER write inline comments. If something needs explaining, extract it into a well-named private method with a `///` (or language-equivalent) doc comment. TODO/FIXME markers and directives (`# type: ignore`, `// swiftlint:disable`) are fine.
 - No file headers in Swift files.
 - Surgical and lean, never half-done: edge cases, polish and verification are part of the task. Taking longer is fine; a shortcut that leaves gaps is not.
+- Anything written to disk that can be made again (caches, previews, converted copies, downloads) is bounded: an age limit and a byte cap, least recently used first, pruned on a schedule that keeps running for the life of a long-lived process (never only once at start), and touched when read. Code review flags any such folder without both.
 - Aim absurdly high, then prove it: state the target as an extreme with a measurable gate ("10× faster", "half the codebase deleted", "every bug we ever fixed is a property test", "these invariants proved or a counterexample found") plus the command that shows it. A vague ask ("make it faster", "clean this up") takes the ambitious reading, names the metric and reports before/after, never the first safe micro-optimisation. Lean bounds the blast radius, never the ambition.
 
 ## Secrets
