@@ -36,7 +36,7 @@ case $mode in
   *) usage ;;
 esac
 
-size=$(stat -f %z "$out" 2>/dev/null || stat -c %s "$out")
+size=$(stat -c %s "$out" 2>/dev/null || stat -f %z "$out")
 [ "$size" -le 5000000 ] || { echo "$out is $size bytes, over X's 5 MB image limit" >&2; exit 1; }
 magick identify -format '%f %wx%h ' "$out"
 echo "$size bytes"
