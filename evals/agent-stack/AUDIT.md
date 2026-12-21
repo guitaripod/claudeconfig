@@ -90,7 +90,7 @@ No task flipped at any step. The 0.98 on T06 is one hidden semrange test that ev
 ## Migration plan, by priority
 
 1. **Done:** deny `Explore`, `general-purpose`, `Plan` and `statusline-setup`, drop the `Explore` and `general-purpose` overrides from `agents/`, rewrite the CLAUDE.md autonomy section for one loop, narrow `delegate-midrun.sh`.
-2. **Open, 2026-11-12:** run `delegation-report --before-after 2026-10-29 --days 14`.
+2. **Done, 2026-12-22** (see Debloat): run `delegation-report --before-after 2026-10-29 --days 14`.
    - Expected: the `general-purpose` line (about $29 a day) moves into main-loop spend at roughly 20% less for the same work.
    - Watch for `fork` or `claude` spawns climbing to replace it, and for longer wall time on large parallel builds.
    - If `claude` absorbs the old `general-purpose` traffic on Sonnet, deny it too.
@@ -121,6 +121,34 @@ Every run in this pass uses the folded live config, or a variant one change away
 - **Cleanup.**
   - The eval moved off the 8 GB tmpfs. Run workdirs and variant configs were deleted after grading; results and logs stay in `~/.cache/agent-stack-eval` (5 MB).
   - Raw rows stay out of the repo because they carry local paths and session ids.
+
+## Debloat, 2026-12-22
+
+Thirty days of production answered what the fold left open, and the stack was cut to what is used.
+
+| item | evidence | action |
+|---|---|---|
+| Delegation | 0.2% of spend (57% before the fold), no Sonnet or Opus escalations, neither `fork` nor `claude` took over | Migration step 2 closed |
+| `delegate-midrun.sh` | Fired 255 times in the kept transcripts; no `bulk` spawn followed any of them | Removed |
+| `brevity-midrun.sh` | Repeated the prompt-time contract after every tool batch | Removed; answer length checked in the eval below |
+| `brevity.sh` | A task notification or pasted text containing "summary" switched the contract to long mode | Text the app or a paste wraps around the prompt is ignored; words and patterns live in `hooks/brevity.json`, shared with opencode |
+| RevenueCat plugin | Retired from every app; 0 skill loads and 0 MCP calls in 60 days on both machines | Uninstalled: 25 skills and its MCP server gone |
+| `agents-sdk`, `sandbox-sdk`, `durable-objects`, `web-perf`, `cloudflare-email-service` skills | 0 loads in 60 days in Claude Code and opencode; all but `web-perf` have a folder under `cloudflare/references/` | Removed |
+| `opencode-serve` rules and guard | The service is off since tailscode-server took over; the guard protected a dead unit and not the live one | Rewritten for `tailscode-server` |
+| `local-models.md`, `zvec-grep.md` rules | Loaded in every session on arch; the first matters only when a model changes, the second only in opencode | A skill, and an opencode-only instruction file |
+| Test-device table | In CLAUDE.md, `ios-dev` and `ipados` | One home each: iPhones in `ios-dev`, iPads in `ipados` |
+
+Ten-task suite, Sonnet, two trials each side, same day:
+
+| | before | after |
+|---|---|---|
+| Score (sum of 10) | 9.98 | 9.98 |
+| Cost per pass | $3.31 | $2.89 |
+| Time per pass | 425 s | 373 s |
+| Final answer length, median | 327 characters | 313 characters |
+| Final answer length, mean | 340 characters | 380 characters |
+
+No task degraded. Without `brevity-midrun.sh` the typical answer stayed as short, while the mean rose 12% on a few longer ones (T07 and T10, one trial each). Twenty answers per side cannot tell that from noise, so `brevity-report --before-after 2026-12-22` on real sessions decides whether the hook comes back.
 
 ## Limits
 
