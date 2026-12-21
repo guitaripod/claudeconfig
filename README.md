@@ -7,7 +7,11 @@ Single source of truth for global Claude Code (and shared opencode) configuratio
 - `CLAUDE.md` — global instructions, kept short: only what applies to every session on every machine
 - `settings.json` — preferences, hooks, enabled plugins, marketplaces, statusline
 - `statusline-command.sh` — statusline renderer
-- `hooks/` — `brevity.sh` + `brevity-midrun.sh` (answer length), `delegate-midrun.sh` (after edits to 6 files, suggests fanning remaining mechanical edits out to `bulk`), `delegate-check.sh` (SubagentStop: sends back delegates that used no tools or never checked their edits, logs every stop for `delegation-report`), `guard-bash.sh` (blocks Co-Authored-By trailers and opencode-serve restarts), `follow-through.sh` (Stop: sends the turn back once when it ends on an offer such as "want me to…" or announces a step it never took; logs to `~/.local/share/claude-follow-through/stops.jsonl`)
+- `hooks/`: each script reads its words and patterns from the `.json` beside it, which the opencode and omp ports read too
+  - `brevity.sh` (UserPromptSubmit): the answer-length contract, relaxed when the prompt itself asks for depth
+  - `guard-bash.sh` (PreToolUse): refuses what must never run, listed in `guard-rules.json`
+  - `follow-through.sh` (Stop): sends the turn back once when it ends on an offer or announces a step it never took; logs to `~/.local/share/claude-follow-through/stops.jsonl`
+  - `delegate-check.sh` (SubagentStop): sends back delegates that used no tools or never checked their edits; logs every stop for `delegation-report`
 - `skills/` — custom user skills (procedures that load on demand: `ios-dev`, `app-store`, `kontu`, …)
 - `workflows/` — Claude Code workflow scripts
 - `workflow-runtime/`: runs the same workflow scripts in opencode and omp. Every `agent()` call is a child session on the calling session's model, 8 at a time (`WORKFLOW_CONCURRENCY`). `opencode/plugin/workflow.ts` and `omp/extensions/workflow.ts` expose it as a `workflow` tool, a `/workflow <name> [args]` command (`list`, `stop`) and an `ultracode` prompt keyword that tells the model to write a script and call the tool. Tests: `cd workflow-runtime && bun test`

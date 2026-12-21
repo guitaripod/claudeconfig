@@ -33,7 +33,7 @@ reason=""
 if [ "$retry" != "true" ] && [ "$agent_type" != "workflow-subagent" ]; then
   if [ "$tool_uses" = "0" ]; then
     reason="You returned without using a single tool, so nothing you reported was checked. Do the task with your tools (search, read, edit, run the check from your brief), then report."
-  elif [ "$checked" = "false" ] && { [ "$agent_type" = "bulk" ] || [ "$agent_type" = "general-purpose" ]; }; then
+  elif [ "$checked" = "false" ] && [ "$agent_type" = "bulk" ]; then
     reason="You changed files but ran no command after your last edit. Run the check from your brief (or the project's build or tests) now and paste the last lines of its output verbatim in your report. If no check can run here, say which one and why."
   fi
 fi

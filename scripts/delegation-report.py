@@ -195,7 +195,7 @@ def segment_read_only(segment):
 
 
 def is_read_only(name, tool_input):
-    """Classify a main-session tool call as read-only with the same rules as hooks/delegate-midrun.sh."""
+    """True when a main-session tool call only reads: a read tool, or a Bash line made of read-only commands."""
     if name in READ_ONLY_TOOLS or name.startswith(READ_ONLY_TOOL_PREFIXES):
         return True
     if name != "Bash":
