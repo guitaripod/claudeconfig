@@ -25,7 +25,7 @@ Machine-specific rules are **not** here: each machine's dotfiles repo (`guitarip
 
 `settings.local.json`, runtime caches, sessions, projects, plans, tasks, history, and plugin install state stay machine-local in `~/.claude/` and are not tracked here.
 
-The Cloudflare skills live in `skills/` (newer than the plugin's bundled copies), so the `cloudflare` plugin stays disabled; enabling it would list every Cloudflare skill twice and add four MCP servers that need OAuth. `attribution` is blanked in `settings.json` so Claude Code never asks for Co-Authored-By lines; `hooks/guard-bash.sh` remains the backstop.
+The Cloudflare skills (`cloudflare`, with a reference folder per product, `wrangler` and `workers-best-practices`) live in `skills/`, so the `cloudflare` plugin stays disabled; enabling it would list them twice and add four MCP servers that need OAuth. `attribution` is blanked in `settings.json` so Claude Code never asks for Co-Authored-By lines; `hooks/guard-bash.sh` remains the backstop.
 
 ## Memory
 
