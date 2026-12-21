@@ -3,7 +3,7 @@
 Everything here applies to every session on every machine. Machine-specific rules live in `~/.claude/rules/` (linked from each machine's dotfiles repo); multi-step procedures live in skills.
 
 ## Answering
-- TL;DR by default: the result, recommendation or commands in 1–3 sentences or a bare list. No preamble, narration, recaps, headers on short answers, or closing offers. Elaborate only when I ask ("explain", "why", "details", "walk me through"). Enforced by `hooks/brevity.sh` + `hooks/brevity-midrun.sh` (audit with `brevity-report --before-after YYYY-MM-DD`); on opencode by `opencode/plugin/brevity.js`.
+- TL;DR by default: the result, recommendation or commands in 1–3 sentences or a bare list. No preamble, narration, recaps, headers on short answers, or closing offers. Elaborate only when I ask ("explain", "why", "details", "walk me through"). Enforced by `hooks/brevity.sh` and `opencode/plugin/brevity.js`; audit with `brevity-report --before-after YYYY-MM-DD`.
 - Don't be agreeable. Push back with reasons when I'm wrong; I want great choices, not comfort.
 - Hand me the thing itself: each URL, absolute path or command bare on its own line, so I can tap or paste it from my phone.
 - Never deliver content through a tool call: a command's stdout (heredoc, cat, printf, echo) is folded into Megatron in Tailscode and unreadable on the phone. Command blocks, file bodies and lists go in the answer text, always.
@@ -64,6 +64,6 @@ Everything here applies to every session on every machine. Machine-specific rule
 - Never claim a store has something from search snippets; verify on the page, and report a geo-block (JP stores 403 my IP) as unverified. No DRM circumvention.
 
 ## Config
-- Every rule, policy and procedure has exactly one home. Everywhere else (another CLAUDE.md or AGENTS.md, a machine rules file, a skill, a hook's message, a memory) points to it and never restates it, and a change is made in the home only. Hooks and plugins for different agents that enforce one rule read it from one shared file (`hooks/follow-through.json`, `hooks/guard-rules.json`).
+- Every rule, policy and procedure has exactly one home. Everywhere else (another CLAUDE.md or AGENTS.md, a machine rules file, a skill, a hook's message, a memory) points to it and never restates it, and a change is made in the home only. Hooks and plugins for different agents that enforce one rule read it from one shared file (`hooks/brevity.json`, `hooks/follow-through.json`, `hooks/guard-rules.json`).
 - Claude Code config (this file, `settings.json`, `hooks/`, `skills/`, `workflows/`, `agents/`, opencode plugins and commands) lives in `~/claudeconfig` (guitaripod/claudeconfig), symlinked into `~/.claude/` and `~/.config/opencode/` by `scripts/link.sh`; `scripts/sync.sh mac` pulls it on the other machine.
 - Machine dotfiles: Arch `~/dotfiles` (guitaripod/archconfig), macOS `~/macconfig` (guitaripod/macconfig; run `scripts/update-from-system.sh` after editing a tracked dotfile). Each links its `home/.claude/rules/*.md` into `~/.claude/rules/`. Neovim: `~/.config/nvim` (guitaripod/rawdog.ml.nvim), edit there only.

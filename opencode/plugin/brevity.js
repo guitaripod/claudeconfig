@@ -1,11 +1,11 @@
-import { appendFileSync } from "node:fs"
+import { appendFileSync, readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
 
-const ELABORATION_RE =
-  /(explain|elaborate|in depth|deep dive|walk me through|why |why\?|details|detailed|how does|how do you|teach me|compare|trade-?offs|verbose|thorough|comprehensive|exhaustive|at length|long version|full (breakdown|rundown|writeup|write-up|picture|story|analysis|report)|breakdown|rundown|summar(y|ize|ise)|pros and cons|options|reasoning|rationale|justif|caveats|do(n.?t| not) be (brief|terse|short)|longer|more detail|write.*(doc|readme|guide|essay|post|report))/i
-
-const HARD = `BREVITY CONTRACT — overrides every verbosity default, including the urge to be thorough in prose. Give the result and STOP: 1-3 sentences, or a bare list of commands/paths/facts. FORBIDDEN: preamble, restating the request, narrating plans, recapping what you just did, headers/sections on short answers, hedges, unsolicited caveats, closing offers of further help. Do not explain unless explicitly asked. Only exception, kept to one line: a blocking decision the user must make, or a real risk of data loss. When in doubt, cut it.`
-
-const SOFT = `BREVITY: depth was requested, so give it — but still no preamble, no narrating what you are about to do, no summary of what you just did, no headers for short answers, no closing offers of help. Substance only.`
+/// When a prompt asks for depth, and the contract for either answer, read from the one file the Claude Code hook reads too.
+const RULES = JSON.parse(readFileSync(join(homedir(), "claudeconfig", "hooks", "brevity.json"), "utf8"))
+const ELABORATION_RE = new RegExp(RULES.elaboration, "i")
+const NOT_MINE_RE = new RegExp(RULES.notMine, "g")
 
 const STATE = Symbol.for("opencode.brevity")
 
@@ -22,9 +22,9 @@ function debug(line) {
   } catch {}
 }
 
-/// Records whether the prompt asked for depth, and returns the mode it chose.
+/// Records whether the prompt asked for depth, leaving out text the app or a paste wrapped around it, and returns the mode it chose.
 function remember(sessionID, text) {
-  const next = ELABORATION_RE.test(text) ? "soft" : "hard"
+  const next = ELABORATION_RE.test(text.replace(NOT_MINE_RE, "")) ? "soft" : "hard"
   if (sessionID) modes().set(sessionID, next)
   return next
 }
@@ -32,7 +32,7 @@ function remember(sessionID, text) {
 /// The contract text for the session's last recorded prompt.
 function contract(sessionID) {
   const current = sessionID ? (modes().get(sessionID) ?? "hard") : "hard"
-  return { current, text: current === "soft" ? SOFT : HARD }
+  return { current, text: RULES[current] }
 }
 
 export default {
