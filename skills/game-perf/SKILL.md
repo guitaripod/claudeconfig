@@ -1,6 +1,6 @@
 ---
 name: game-perf
-description: Diagnose and fix poor performance or low GPU usage in a Steam/Proton game on the arch desktop (i7-14700K hybrid CPU, RTX PRO 6000, KDE Wayland, LG C5 144 Hz without VRR) - live per-thread diagnosis, a headless benchmark rig that loads Marcus's save in a hidden gamescope and measures each tweak, the levers that worked (P/E-core thread placement, vkd3d descriptor heap, newest DLSS preset, DLSS frame generation locked to 144), applying them to Steam launch options and the prefix registry, and one verified real launch. Use for "game X runs badly", "only uses N% of my GPU", "stutters", "get more fps / GPU usage", "tune this game", or "make it smooth on the TV".
+description: Diagnose and fix poor performance or low GPU usage in a Steam/Proton game on the arch desktop (i7-14700K hybrid CPU, RTX PRO 6000, KDE Wayland, LG OLED TV locked to 144 Hz without VRR) - live per-thread diagnosis, a headless benchmark rig that loads Marcus's save in a hidden gamescope and measures each tweak, the levers that worked (P/E-core thread placement, vkd3d descriptor heap, newest DLSS preset, DLSS frame generation locked to 144), applying them to Steam launch options and the prefix registry, and one verified real launch. Use for "game X runs badly", "only uses N% of my GPU", "stutters", "get more fps / GPU usage", "tune this game", or "make it smooth on the TV".
 ---
 
 # Game performance on arch (Proton, NVIDIA, hybrid Intel)
@@ -27,7 +27,7 @@ through Steam so `compatdata/APPID/pfx` exists.
   `steamtools.py set` refuse while any Steam game runs.
 - His MangoHud setup and the `hdr-game ... mangohud obs-gamecapture` wrapper chain are his
   (memory `feedback-dont-change-mangohud-config`). Insert new wrappers into the chain; never drop his.
-- VRR is off on the C5 for good (memory `hdr-off-on-arch`, `lg-c5-tv-setup`). Never suggest it.
+- VRR is off on the TV for good (memory `hdr-off-on-arch`). Never suggest it.
   Below 144 fps without VRR judders, which is why a locked 144 beats a higher uncapped average.
 - Content-reducing settings (crowd, traffic, draw distance, LOD, render resolution, RT) are his
   call: measure and report the gain, do not apply.

@@ -13,11 +13,9 @@ An iPad app is judged by its worst window, not its best screenshot. iPadOS 26+ l
 |---|---|---|
 | iPad Pro 11-inch (M1), iPadOS 27.x | 1194 × 834, **usually held in landscape** | Always on, usually wired to the Mac. devicectl `CD771E70-8FB3-5862-B649-CC61B4493A1B` (UDID `00008103-0019349C0ED0801E`). Instruments works (`xctrace --device`). |
 | iPad mini (A20 Pro), iPadOS 27.x | 756 × 1158, **usually upright** | Usually wireless. UDID `00008160-00080C6834700036`. When it is wired to arch instead: build/sign on the Mac, `rsync` the `.app`, then `~/.local/share/pmd-venv/bin/pymobiledevice3 apps install <app> --developer --udid <udid>`. Wired to the Mac, devicectl only lists its ECID (CoreDevice will not attach it), but lockdown works: `idevicepair pair` (he taps Trust), `idevicesyslog -p 'SpringBoard\|<App>'`, `ideviceinstaller install/uninstall`, `idevicecrashreport`. Launching needs his tap. |
-| iPhone XS, iOS 18.7 | 375 × 812 | Always on, usually wired. devicectl `D6798952-B031-588C-AFFB-FA9B46B061A3`. The oldest iOS for apps that support iOS 18. |
-| iPhone Air, iOS 27.x | 420 × 912 | Usually wireless. devicectl `0A19DF7B-F393-5AA6-AD32-F997CC562974`. Whenever it is unlocked and available, every iPhone test runs on it too. |
 | Simulators, iOS 27.3 runtime | iPad mini (A20 Pro), iPad Pro 11/13 (M5) | Fresh 27.3 iPad sims boot in **Windowed Apps** mode. Create your own, delete them after. |
 
-Check what is reachable first: `xcrun devicectl list devices`. Test each iPad in the orientation it lives in (the Pro sideways, the mini upright) and optimise for both orientations.
+The iPhones are in the `ios-dev` skill. Check what is reachable first: `xcrun devicectl list devices`. Test each iPad in the orientation it lives in (the Pro sideways, the mini upright) and optimise for both orientations.
 
 **A squished app on the mini is TestFlight, not layout.** Measured 2026-11-21 on iPadOS 27.3 beta with TestFlight 4.4.1: every app installed through TestFlight (his own and other developers' betas) runs in compatibility mode at the previous mini's 744 × 1133 and is scaled, never resized, into a split, so it shows its full-screen layout squeezed sideways. The same 27.1-SDK builds installed from the App Store or as development builds get the native 756 × 1158. SpringBoard says so in the log (`Classic letterbox check … classic YES`, `DeviceSceneHandle … bounds={{0, 0}, {744, 1133}}`); check that line before touching layout or resize speed, and judge the mini's splits only on a development install.
 

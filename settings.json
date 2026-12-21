@@ -109,14 +109,6 @@
   "spinnerTipsEnabled": false,
   "alwaysThinkingEnabled": true,
   "effortLevel": "high",
-  "modelSettings": {
-    "claude-sonnet-5-5": {
-      "effortLevel": "xhigh"
-    },
-    "claude-opus-5-5": {
-      "effortLevel": "xhigh"
-    }
-  },
   "showThinkingSummaries": false,
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,

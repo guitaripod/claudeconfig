@@ -6,7 +6,7 @@ description: Working in Marcus's iOS/macOS app projects (Xcode, xcodegen project
 # iOS app development
 
 ## Logger from day one
-Every mobile app persists its own diagnostics, because an agent cannot attach Xcode or Console to a phone. Pattern (reference `~/Dev/ios/golf-coach/golf-coach/Utilities/{AppLogger,LogFileWriter}.swift`, mirrored into psywave): `LogFileWriter` (append-only, size-rotated current+previous file in `Library/Logs/<app>.log`, writes serialized on a utility queue) behind an `AppLogger` facade that fans every call to OSLog **and** the file, with app-specific categories (lifecycle, generation, network, persistence, …). Route real diagnostic points (generation/import errors, lookup failures, SwiftData saves, launch) through it, never `print`/`NSLog`. Add it to any app that lacks it.
+Every mobile app persists its own diagnostics, because an agent cannot attach Xcode or Console to a phone. Pattern (reference `~/Dev/midgar/packages/MidgarKit/Sources/MidgarCore/Logging/`, which every app on MidgarKit gets): `LogFileWriter` (append-only, size-rotated current+previous file in `Library/Logs/<app>.log`, writes serialized on a utility queue) behind an `AppLogger` facade that fans every call to OSLog **and** the file, with app-specific categories (lifecycle, generation, network, persistence, …). Route real diagnostic points (generation/import errors, lookup failures, database writes, launch) through it, never `print`/`NSLog`. Add it to any app that lacks it.
 
 ## Test devices
 Real devices first, simulators only for sizes Marcus doesn't own (say so when you fall back). `xcrun devicectl list devices` shows what is reachable.

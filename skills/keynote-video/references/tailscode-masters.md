@@ -4,7 +4,7 @@ Committed masters in `marketing/appstore/{iphone,ipad}` go stale: check `git log
 
 Pick the commit by what the build under review contains, not by tag. Tags lag (v1.78 sat at build 196 while 197 to 199 folded in the new Home): `git log --grep='^release X (N)'` for the newest build, then `git merge-base --is-ancestor <feature commit> <that commit>` for what must be in, and the same for unreleased work that must stay out (the neural trace).
 
-Procedure (delegate to a sonnet general-purpose agent; it is a long dependent chain):
+Procedure (a dependent chain: run it in this session, in order):
 
 1. Arch: `git worktree add --detach ~/Dev/wt-video/iOS/Tailscode <commit>` plus a Kit worktree at `~/Dev/wt-video/swift/CodingAgentKit` on the tag the commit pins (`../../swift/CodingAgentKit` must resolve).
 2. rsync both to `macbook:/private/tmp/video-shots/{app/Tailscode,swift/CodingAgentKit}`. Never touch `~/Dev/iOS/Tailscode` (another session's dirty tree) or the Mac's `~/Dev/ios/Tailscode`.
