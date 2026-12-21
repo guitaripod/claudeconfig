@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 INDEX = "MEMORY.md"
+HUB_PREFIX = "hub-"
 MAX_INDEX_LINES = 200
 MAX_INDEX_BYTES = 16_000
 MAX_INDEX_LINE = 220
@@ -119,13 +120,28 @@ def lint_index(folder, report, files):
     return linked
 
 
+def reachable(folder, linked):
+    """Every file the index leads to: its own links, plus what the hub files among them link."""
+    found, queue = set(linked), [name for name in linked if name.startswith(HUB_PREFIX)]
+    while queue:
+        path = folder / queue.pop()
+        if not path.exists():
+            continue
+        for name in INDEX_LINK.findall(path.read_text(errors="replace")):
+            if name not in found:
+                found.add(name)
+                if name.startswith(HUB_PREFIX):
+                    queue.append(name)
+    return found
+
+
 def lint_folder(folder):
     report = Report(folder)
     if folder.is_symlink() and not folder.exists():
         report.error(f"dangling symlink to {folder.readlink()}")
         return report
     files = sorted(p for p in folder.glob("*.md") if p.name != INDEX)
-    linked = lint_index(folder, report, files)
+    linked = reachable(folder, lint_index(folder, report, files))
     names = {}
     stems = {p.stem for p in files}
     bodies = {}
@@ -134,7 +150,7 @@ def lint_folder(folder):
         fields, body = parse_frontmatter(text)
         bodies[path.name] = body
         if path.name not in linked:
-            report.warn(f"{path.name} is not linked from {INDEX}")
+            report.warn(f"{path.name} is not linked from {INDEX} or a hub file")
         if fields is None:
             report.error(f"{path.name} has no frontmatter")
             continue

@@ -6,50 +6,17 @@ CLAUDE_DIR="$HOME/.claude"
 
 mkdir -p "$CLAUDE_DIR"
 
-link() {
-    local rel="$1"
-    local src="$REPO_DIR/$rel"
-    local dest="$CLAUDE_DIR/$rel"
-
-    if [ ! -e "$src" ]; then
-        echo "  skip $rel (not in repo)"
-        return
-    fi
-
-    if [ -L "$dest" ]; then
-        local current
-        current="$(readlink "$dest")"
-        if [ "$current" = "$src" ]; then
-            echo "  ok   $rel"
-            return
-        fi
-        rm "$dest"
-    elif [ -e "$dest" ]; then
-        local backup="$dest.bak.$(date +%s)"
-        echo "  back $dest -> $backup"
-        mv "$dest" "$backup"
-    fi
-
-    mkdir -p "$(dirname "$dest")"
-    ln -s "$src" "$dest"
-    echo "  link $rel"
-}
-
-# Like link(), but for destinations outside ~/.claude/: src and dest are
-# given as full paths instead of a name relative to REPO_DIR/CLAUDE_DIR.
 link_abs() {
     local src="$1"
     local dest="$2"
 
     if [ ! -e "$src" ]; then
-        echo "  skip $dest (not in repo yet)"
+        echo "  skip $dest (not in repo)"
         return
     fi
 
     if [ -L "$dest" ]; then
-        local current
-        current="$(readlink "$dest")"
-        if [ "$current" = "$src" ]; then
+        if [ "$(readlink "$dest")" = "$src" ]; then
             echo "  ok   $dest"
             return
         fi
@@ -66,13 +33,9 @@ link_abs() {
 }
 
 echo "=== Linking ~/claudeconfig -> ~/.claude/ ==="
-link CLAUDE.md
-link settings.json
-link statusline-command.sh
-link hooks
-link skills
-link workflows
-link agents
+for rel in CLAUDE.md settings.json statusline-command.sh hooks skills workflows agents; do
+    link_abs "$REPO_DIR/$rel" "$CLAUDE_DIR/$rel"
+done
 
 echo "=== Linking enabled Claude plugin skills ==="
 bash "$REPO_DIR/scripts/link-plugin-skills.sh"
@@ -195,14 +158,8 @@ ensure_lightpanda
 install_lightpanda_updater
 register_lightpanda_mcp
 
-BIN_DIR="$HOME/.local/bin"
-mkdir -p "$BIN_DIR"
-ln -sfn "$REPO_DIR/scripts/brevity-report.py" "$BIN_DIR/brevity-report"
-echo "  link $BIN_DIR/brevity-report"
-ln -sfn "$REPO_DIR/scripts/delegation-report.py" "$BIN_DIR/delegation-report"
-echo "  link $BIN_DIR/delegation-report"
-ln -sfn "$REPO_DIR/scripts/memory-lint.py" "$BIN_DIR/memory-lint"
-echo "  link $BIN_DIR/memory-lint"
-ln -sfn "$REPO_DIR/scripts/repeat-report.py" "$BIN_DIR/repeat-report"
-echo "  link $BIN_DIR/repeat-report"
+echo "=== Linking report commands ==="
+for tool in brevity-report delegation-report memory-lint repeat-report; do
+    link_abs "$REPO_DIR/scripts/$tool.py" "$HOME/.local/bin/$tool"
+done
 echo "=== Done ==="

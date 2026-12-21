@@ -57,13 +57,13 @@ The `delegate` CLI (tiered task dispatcher, `~/Dev/rust/delegate`) is wired into
 - `opencode/plugin/delegate.ts` — opencode plugin that adds the `delegate` tool, linked via `~/.config/opencode/plugin/`
 - `opencode/command/delegate.md` — opencode `/delegate` slash command, linked via `~/.config/opencode/command/`
 - `delegate/config.yml` — shared tier/class config, linked to `~/.config/delegate/config.yml`
-- `omp/extensions/delegate.ts` — omp agent extension, linked to `~/.omp/agent/extensions/delegate.ts` (owned by the omp integration work, not this repo's `opencode/` tree)
+- `omp/extensions/delegate.ts` — omp agent extension, linked to `~/.omp/agent/extensions/delegate.ts`
 
 All four links are created by `scripts/link.sh`. `~/.config/delegate/host.yml` (per-machine tier overrides) is never linked from here.
 
 ## lightpanda
 
-Headless browser (no rendering: no screenshots or PDFs) exposed as the `lightpanda` MCP in all harnesses: opencode (`opencode.json`), omp (`omp/mcp.json`), Claude Code (user scope in the machine-local `~/.claude.json`; `link.sh` registers it when missing). `scripts/update-lightpanda.sh` installs the latest release into `~/.cargo/bin` (the opencode service PATH has no `~/.local/bin`): checksum-verified, smoke-tested, then renamed over the old binary so running MCP servers keep theirs. `link.sh` runs it and installs a daily job (systemd `lightpanda-update.timer`, launchd `com.guitaripod.lightpanda-update`); running servers pick up a new release when their harness restarts.
+Headless browser (no rendering: no screenshots or PDFs) exposed as the `lightpanda` MCP in all harnesses: opencode (`opencode.json`), omp (`omp/mcp.json`), Claude Code (user scope in the machine-local `~/.claude.json`; `link.sh` registers it when missing). `scripts/update-lightpanda.sh` installs the latest release into `~/.cargo/bin` (on every harness's PATH): checksum-verified, smoke-tested, then renamed over the old binary so running MCP servers keep theirs. `link.sh` runs it and installs a daily job (systemd `lightpanda-update.timer`, launchd `com.guitaripod.lightpanda-update`); running servers pick up a new release when their harness restarts.
 
 ## Machines
 

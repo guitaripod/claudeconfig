@@ -3,5 +3,6 @@
 __pycache__/
 node_modules
 skills/synced/
+skills/.trash/
 skills/plugins/
 r-roms-site/
