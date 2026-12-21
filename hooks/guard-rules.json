@@ -17,10 +17,10 @@
     },
     {
       "all": [
-        "(systemctl[^|;&]*(restart|stop|kill|reload)[^|;&]*opencode-serve|(pkill|killall)[^|;&]*opencode|opencode[ \t]+service[ \t]+(stop|restart|set|unset))"
+        "((systemctl[^|;&]*(restart|stop|kill|reload|disable)|launchctl[^|;&]*(kickstart|bootout|stop|kill|unload|disable))[^|;&]*(tailscode-server|opencode-serve)|(pkill|killall)[^|;&]*(opencode|tailscode-server))"
       ],
       "ignoreCase": false,
-      "refusal": "opencode-serve must never be restarted, stopped or killed from a session: it kills the in-flight turn. Make the change, then tell Marcus to hit restart in the Tailscode app."
+      "refusal": "tailscode-server carries this very session and every other running chat (opencode and Oh My Pi run as its children), so a session never restarts, stops or kills it or them. Make the change; it restarts itself onto an update when nothing runs, or Marcus restarts it from the Tailscode app."
     },
     {
       "all": [
