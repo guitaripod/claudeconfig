@@ -21,7 +21,7 @@ DST="/path/to/output/pal"
 mkdir -p "$DST"
 
 SLOWDOWN="25025/24000"     # video PTS multiplier (slows 25 → 23.976)
-ATEMPO="24000/25025"       # audio tempo (matches video slowdown)
+SLOWED_AUDIO="aresample=48000,asetrate=46034,aresample=48000"   # slower and lower: atempo would keep the PAL pitch (+0.7 semitone)
 
 count=0
 total=$(find "${SRC_DIRS[@]}" -type f -name "*.mkv" 2>/dev/null | wc -l)
@@ -41,7 +41,7 @@ while IFS= read -r -d '' f; do
   if ffmpeg -hide_banner -loglevel warning -nostdin -y \
         -i "$f" \
         -filter:v "setpts=${SLOWDOWN}*PTS" \
-        -filter:a "atempo=${ATEMPO}" \
+        -filter:a "$SLOWED_AUDIO" \
         -r 24000/1001 \
         -c:v h264_nvenc -preset p7 -tune hq -profile:v high \
         -rc vbr -cq 19 -b:v 0 -maxrate 12M -bufsize 24M \

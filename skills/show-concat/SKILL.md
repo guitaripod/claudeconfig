@@ -48,10 +48,10 @@ Only needed if fps groups differ. The math is exact, not "approximately 4%":
 
 | from | to | video | audio |
 |------|----|-------|-------|
-| 25 → 23.976 | NTSC | `setpts=25025/24000*PTS` then `-r 24000/1001` | `atempo=24000/25025` |
-| 23.976 → 25 | PAL | `setpts=24000/25025*PTS` then `-r 25` | `atempo=25025/24000` |
+| 25 → 23.976 | NTSC | `setpts=25025/24000*PTS` then `-r 24000/1001` | `asetrate=46034,aresample=48000` (48 kHz source) |
+| 23.976 → 25 | PAL | `setpts=24000/25025*PTS` then `-r 25` | `asetrate=50050,aresample=48000` (48 kHz source) |
 
-`atempo` < 1 slows down (drops pitch). For a show ripped from PAL DVD that was sped up 4% in mastering, slowing back to NTSC restores the original pitch — that's the *correct* direction.
+Most PAL transfers were simply sped up 4%, which also raised voices by 0.7 semitone. `asetrate` slows the sound and lowers it back; `atempo` keeps the pitch, so it leaves the voices high. Use `atempo` only for a PAL release that was pitch-corrected in mastering: compare the theme with an NTSC season first. When only the speed is wrong, keep the picture: `mkvmerge --default-duration 0:24000/1001p --fix-bitstream-timing-information 0:1` retimes h264 without a re-encode.
 
 Encoder: NVENC h264 if available (`h264_nvenc -preset p7 -tune hq -rc vbr -cq 19 -maxrate 12M -bufsize 24M`). x264 if not (`libx264 -crf 18 -preset slow`). Audio re-mux to EAC3 5.1 to match the dominant audio codec. See `scripts/pal_to_ntsc.sh` for the canonical invocation. **Always** include `-nostdin` and write to a `.partial-…mkv` file then `mv` on success.
 
