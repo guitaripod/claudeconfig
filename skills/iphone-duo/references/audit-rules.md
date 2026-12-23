@@ -150,6 +150,16 @@ Two limits: it resolves `leading`/`trailing` (follows layout direction) while `s
 - Adopt the iOS 26 `.badge(_:)` / `UIBarButtonItem.badge` — a badge turns a text+symbol item into a symbol-only one that fits a vertical bar.
 - Vertical bars have no scroll-edge effect by default but do have a background under Reduce Transparency. Flexible spacers are zero-sized on the vertical axis; fixed spacers keep their minimum.
 
+**The tab column is not laid out again by itself** (iOS 27.3, measured in Embr on 2026-12-23):
+
+- `setTabs` with as many tabs coming as going leaves the buttons that stay where they stood, so after a sign-in that swaps rooms two icons lie on each other.
+- Shrunk to one button (closed device, or a short column) it keeps the icon of the room before when the app itself sets `selectedTab`; a tap is fine.
+- A `badgeValue` set while it is one button, or the change between one button and all of them, puts the badge beside another room.
+- `setNeedsLayout`, animated `setTabs`, the same tabs again and `isHidden` on a tab do not help. In one pass, `setTabBarHidden(true, animated: false)`, `view.layoutIfNeeded()`, `setTabBarHidden(false, animated: false)`, then every badge set to nil and back does, and nobody sees it. Call it after `setTabs`, after an own `selectedTab`, after a badge, after a push or pop that hid the bar and after a turn; skip it while a page with `hidesBottomBarWhenPushed` is on top.
+- The column has places for five rooms. A sixth is dropped without a word, so what it opened needs a button of its own.
+
+**Other bar traps** (iOS 27.x): with a vertical bar the horizontal title bar folds away as the content scrolls, and `navigationItem.navigationBarMinimization.minimizationBehavior = .never` keeps it. A plain list layout ignores the column's safe area until its section has `contentInsetsReference = .safeArea`. The column makes the safe area lopsided, so what is centered in it stands 42 pt off the middle of the window: center on the window, or on the picture. A popover stays in the half of a folded phone its source rect lies in, and `sourceItem` set after a `sourceRect` keeps the old rect (`sourceView` with `sourceRect = .null`).
+
 **Contexts where bars stay horizontal:** inspectors; the sidebar and content columns of a split view (only the detail column goes vertical); inner-display sheets for centered or leading placements (trailing placements get a vertical bar); the inner display in the tall layout.
 
 ---
