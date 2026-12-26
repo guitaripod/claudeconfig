@@ -101,7 +101,7 @@ Unfolding is the one moment the app must not snap, and the system does not anima
 
 Take the window's picture *before* resizing it, settle the new size at once (`window.bounds.size = size; layoutIfNeeded()`), lay the picture over the new layout at its own aspect, and dissolve it out over about a quarter of a second. Animating the window's bounds instead exposes black at the edges; cross-dissolving the *live* layouts instead ghosts every line of text. Reduce Motion cuts straight. `MidgarDisplayMove` in MidgarKit ≥ 4.9.2 is this, one call from the scene delegate; every Midgar app answers with it since 2026-12-01.
 
-The hinge is a second, earlier signal and a different job: `UIHingeInteraction` streams the angle while the device is being opened, for effects that track the fold. It is not a layout input, and on the 27.2 simulator it never reports at all.
+The hinge is a second, earlier signal and a different job: `UIHingeInteraction` streams the angle while the device is being opened, for effects that track the fold. It is not a layout input, and whether the 27.2 simulator reports it has changed (`references/capture.md`).
 
 ## Traps that are not in Apple's docs
 
