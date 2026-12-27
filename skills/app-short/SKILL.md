@@ -1,6 +1,6 @@
 ---
 name: app-short
-description: Make TikTok / Reels / Shorts videos about Marcus's apps - his two AI-generated presenters (a redhead for App of the Dead, a blonde for Master of Flags) (Flux 3 klein stills animated by LTX-2.5, Tailscode's local video lane), holds a phone whose green screen is replaced with the real app recording, then real app footage in a sharp `frames` bezel over the same footage blurred into the app's palette, short text cards and a locally generated instrumental bed (ACE-Music 1.5) with cuts on the beat. Use for "TikTok for <app>", "short-form content", "Reels", "Shorts", "app promo clips", "marketing video". Not for launch films (keynote-video) or footage hype edits (hype-edit).
+description: Make TikTok / Reels / Shorts videos about Marcus's apps - his two AI-generated presenters (a redhead for App of the Dead, a blonde for Master of Flags) (Flux 3 klein stills animated by LTX-2.5, Tailscode's local video lane), holds a phone whose green screen is replaced with the real app recording, then real app footage in a sharp `frames` bezel over the same footage blurred into the app's palette, short text cards and a locally generated instrumental bed (ACE-Music V1 Flash) with cuts on the beat. Use for "TikTok for <app>", "short-form content", "Reels", "Shorts", "app promo clips", "marketing video". Not for launch films (keynote-video) or footage hype edits (hype-edit).
 ---
 
 # App shorts
