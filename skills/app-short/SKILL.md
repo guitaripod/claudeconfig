@@ -1,6 +1,6 @@
 ---
 name: app-short
-description: Make TikTok / Reels / Shorts videos about Marcus's apps - his two AI-generated presenters (a redhead for App of the Dead, a blonde for Master of Flags) (Flux 3 klein stills animated by LTX-2.5, Tailscode's local video lane), holds a phone whose green screen is replaced with the real app recording, then real app footage in a sharp `frames` bezel over the same footage blurred into the app's palette, short text cards and a locally generated instrumental bed (ACE-Step 1.5) with cuts on the beat. Use for "TikTok for <app>", "short-form content", "Reels", "Shorts", "app promo clips", "marketing video". Not for launch films (keynote-video) or footage hype edits (hype-edit).
+description: Make TikTok / Reels / Shorts videos about Marcus's apps - his two AI-generated presenters (a redhead for App of the Dead, a blonde for Master of Flags) (Flux 3 klein stills animated by LTX-2.5, Tailscode's local video lane), holds a phone whose green screen is replaced with the real app recording, then real app footage in a sharp `frames` bezel over the same footage blurred into the app's palette, short text cards and a locally generated instrumental bed (ACE-Music 1.5) with cuts on the beat. Use for "TikTok for <app>", "short-form content", "Reels", "Shorts", "app promo clips", "marketing video". Not for launch films (keynote-video) or footage hype edits (hype-edit).
 ---
 
 # App shorts
@@ -8,7 +8,6 @@ description: Make TikTok / Reels / Shorts videos about Marcus's apps - his two A
 Scripts (all in `scripts/`):
 - `comfy.py` generates stills (Flux 3 klein, with references) and clips (LTX-2.5 i2v) on the arch ComfyUI.
 - `screen.py` puts real app footage on a generated phone's green screen.
-- `music.py` makes instrumental beds with ACE-Step.
 - `short.py` renders the 1080x1920, 30 fps short from a JSON spec.
 - `deliver.sh` sends finals and captions to Marcus's Telegram.
 
@@ -63,11 +62,7 @@ Recipe:
    - They're raw simulator recordings at 1320x2868 and variable frame rate. `short.py` and `screen.py` resample them, so seeking into a still stretch is safe.
    - Copy them to `/mnt/nvme8tb/shorts-work/<app>/`. Make a 1 fps contact sheet (`ffmpeg -vf "fps=1,scale=220:-1,tile=9x4"`) to pick moments.
    - New moments need a new take with the app's preview rig (see its `notes.md`).
-2. **Music.** ACE-Step 1.5 lives in `/mnt/nvme8tb/ace-step` (MIT; outputs cleared for commercial use; uv project; XL turbo + 1.7B LM):
-   ```
-   uv run --project /mnt/nvme8tb/ace-step python scripts/music.py --caption "<genre, instruments, mood>, instrumental" --bpm 90 --key "D minor" --duration 42 --takes 4 --seed 101 --out /mnt/nvme8tb/shorts-work/music/<app>
-   ```
-   - Keep captions to restrained instrumental beds (ambient, cinematic, light indie pop). AI music gives itself away in vocals and busy melodies.
+2. **Music.** Made for each short with ACE-Music V1 Flash on arch: how to start, brief and call it is in memory `film-music-ace-music.md`. Make about four seeds.
    - Pick a take whose detected tempo matches the request (librosa `beat_track`). It should have a steady pulse and no swirls or vocal-like sweeps in `showspectrumpic`.
    - Use `start_bar` to skip a quiet intro.
    - Marcus should hear a new bed style once before it goes out.
