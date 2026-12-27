@@ -76,6 +76,7 @@ DELEGATE_CONFIG = Path.home() / "claudeconfig/delegate/config.yml"
 QBT_SORTER_CONFIG = Path.home() / ".config/qbt-sorter/taxonomy.toml"
 NOUTO_CONFIG = Path.home() / ".config/nouto/selection.toml"
 NALKA_CONFIG = Path.home() / ".config/nalka/config.toml"
+KAIKU_CONFIG = Path.home() / ".config/kaiku/config.toml"
 ROUNDS_CONFIG = Path.home() / ".config/rounds/config.toml"
 SHOTCALLER_CONFIG = Path.home() / ".config/shotcaller/shotcaller.toml"
 SHOTCALLER_DEV_CONFIG = Path.home() / ".config/shotcaller/dev.toml"
@@ -686,6 +687,7 @@ MAIN_MODEL_CONFIGS = (
     (QBT_SORTER_CONFIG, "model", "name"),
     (NOUTO_CONFIG, "model", "name"),
     (NALKA_CONFIG, "llm", "model"),
+    (KAIKU_CONFIG, "writer", "name"),
     (ROUNDS_CONFIG, "routine.buyers", "llm_model"),
     (SHOTCALLER_CONFIG, "llm", "model"),
     (SHOTCALLER_DEV_CONFIG, "llm", "model"),
