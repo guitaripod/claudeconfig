@@ -38,9 +38,10 @@ Getting there: start with env CRUCIBLE_DEMO=pro; the film plays 3 s after the st
 
 Opens on: the most striking moment of all, already moving.
 
-1. Name of the part (3 s)
+1. Who does what here, for a stranger (5 s)
 Fingers: where they land, what they do, how long they hold
 Seen: what changes on the screen, and what that means for whoever uses it
+Read: the words on the app's own screen without which one misses the point, a dozen at most; leave the line out when the picture says it
 
 2. ...
 
@@ -49,8 +50,10 @@ Keep out: settings; paywall; anything that is not in the app yet
 ```
 
 - `Told as` is circle, climb, countdown, riddle or pocket. Leave the line out unless one clearly suits the feature: Kaiku then takes the one it used longest ago, so that films do not all go the same way.
-- 3 to 7 parts, 10 to 28 seconds in all. The best part lasts 5 to 7 seconds and moves all the time, the others 2 to 3: a best part that is too short gets stretched into a slow ending. Part names of at most 5 words, first words of at most 56 letters.
-- Something new happens in every part. Lead with what people who use such an app every day would envy. Show every device the feature was built for.
+- A stranger sees it once, small and without sound, and has to be able to say afterwards what happened. Every part is shown whole, as fast as life and in the order you write them, so its seconds are all the time people get: one to read its name, then what happens, then one or two to see what came of it.
+- 3 to 5 parts of 3 to 7 seconds, 15 to 35 seconds in all, that tell one thing from its beginning to its end. The best comes last, with 5 to 8 seconds, of which the last 2 are at rest. When it does not fit, leave a part out and never shorten one.
+- Part names are the only explanation there is: 3 to 7 words, 44 letters at most, who does what. "Opus says no" explains nothing, "A second AI checks the first one" does. First words of at most 56 letters.
+- Something new happens in every part. Take what people who use such an app every day would envy. Show every device the feature was built for.
 - Write gestures as they are in the code, with durations and distances. That is what a director without this session gets wrong.
 - Every claim is true in the build. No number from a demo counts as real, nothing about how quick or easy it is, no other person's brand or face.
 
@@ -64,6 +67,7 @@ It takes 15 to 25 minutes for one device and longer for more. Run `wait` in the 
 ## 5. Check
 `kaiku-film get <id>` brings the film, a sheet of its frames and all words. Look at the sheet, and at single frames in full size where text or the feature itself matters. It passes when:
 - the feature is there, works as it was built, and is the first thing one sees
+- it can be followed: `kaiku pace <id>` on arch finds nothing, and somebody who has never seen the app could retell every part from its frames and its name
 - no real name, address, computer, account, balance or half-loaded screen is in it
 - the opening line and every caption say what is true, in the first person singular, and name nothing the app does not do
 - it is not the same film again as one that waits already
