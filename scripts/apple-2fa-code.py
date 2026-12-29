@@ -7,6 +7,9 @@ command, and when no text has come within the first wait it prints a code that i
 asc then asks Apple for the phone fallback, an SMS the iPhone forwards to Messages on this Mac
 (Text Message Forwarding), and runs the command again, which this time waits for that text.
 
+With `--texted` it waits for the text and nothing else, for a sign-in that asked Apple for one up front
+(`ASC_WEB_2FA_METHOD=sms`, asc 5.16 and later), which needs no wrong code and is what `libra login` does.
+
 Reads `~/Library/Messages/chat.db` read-only, so the process running it needs Full Disk Access.
 Only texts that arrived after the sign-in began count, and only ones that name Apple.
 """
@@ -70,7 +73,19 @@ def began() -> float | None:
     return moment if time.time() - moment < ATTEMPT_LIFETIME else None
 
 
+def print_texted() -> int:
+    """Prints the code of the text Apple was just asked for."""
+    code = wait_for_code(time.time() - 5, FALLBACK_WAIT)
+    if code is None:
+        print("no Apple code arrived by text message", file=sys.stderr)
+        return 1
+    print(code)
+    return 0
+
+
 def main() -> int:
+    if "--texted" in sys.argv[1:]:
+        return print_texted()
     earlier = began()
     if earlier is None:
         start = time.time() - 5
