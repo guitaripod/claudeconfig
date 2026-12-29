@@ -57,7 +57,7 @@ def wait(film):
     told, until = "", time.time() + PATIENCE
     while time.time() < until:
         try:
-            video = ask("GET", f"/api/videos/{film}")
+            video = ask("GET", f"/api/videos/{film}?waits=true")
         except subprocess.CalledProcessError:
             time.sleep(20)
             continue
