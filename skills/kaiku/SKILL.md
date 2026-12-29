@@ -31,6 +31,7 @@ The wish is one sentence with the app, the feature and the devices in it, 300 le
 ```
 Devices: iPhone and iPad
 Look: dark, held upright
+Told as: climb
 First words: Your thumb is the scrub bar
 
 Getting there: start with env CRUCIBLE_DEMO=pro; the film plays 3 s after the start.
@@ -47,7 +48,8 @@ Ends on: a picture that leads back into the first one.
 Keep out: settings; paywall; anything that is not in the app yet
 ```
 
-- 3 to 7 parts, 8 to 36 seconds in all, part names of at most 5 words, first words of at most 56 letters.
+- `Told as` is circle, climb, countdown, riddle or pocket. Leave the line out unless one clearly suits the feature: Kaiku then takes the one it used longest ago, so that films do not all go the same way.
+- 3 to 7 parts, 10 to 28 seconds in all. The best part lasts 5 to 7 seconds and moves all the time, the others 2 to 3: a best part that is too short gets stretched into a slow ending. Part names of at most 5 words, first words of at most 56 letters.
 - Something new happens in every part. Lead with what people who use such an app every day would envy. Show every device the feature was built for.
 - Write gestures as they are in the code, with durations and distances. That is what a director without this session gets wrong.
 - Every claim is true in the build. No number from a demo counts as real, nothing about how quick or easy it is, no other person's brand or face.
