@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Has Kaiku film something, shows what came of it and puts it into the queue. Works on arch and on the mac.
+
+  kaiku-film start PLAN.txt "WISH"        begin a film by a plan, print its id
+  kaiku-film wait ID                      follow it until it is finished or went wrong (up to 90 minutes)
+  kaiku-film get ID                       bring the film and a sheet of its frames here, print the paths and the words
+  kaiku-film words ID '{"hook": "..."}'   change words: hook, closing, steps, text ["tiktok", "..."]
+  kaiku-film again ID "what to change"    film it again, print the new id
+  kaiku-film queue ID [VERSION] [--first] put it into the queue, waiting for that version of its app
+  kaiku-film queued                       print the queue
+"""
+
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+
+DOOR = "http://127.0.0.1:4120"
+AT_HOME = pathlib.Path("/mnt/nvme8tb/kaiku").is_dir()
+SHELF = pathlib.Path("/mnt/nvme8tb/Clips/Kaiku" if AT_HOME else "~/Movies/Kaiku").expanduser()
+MOST_DAYS, MOST_BYTES = 21, 2_000_000_000
+PATIENCE = 90 * 60
+
+
+def curl(*given, body=None):
+    command = ["curl", "-sS", "--max-time", "120", *given]
+    if not AT_HOME:
+        command = ["ssh", "-o", "ConnectTimeout=15", "arch", " ".join(quoted(part) for part in command)]
+    return subprocess.run(command, input=body, capture_output=True, check=True).stdout
+
+
+def quoted(part):
+    return "'" + part.replace("'", "'\\''") + "'"
+
+
+def ask(method, path, body=None):
+    given = ["-X", method, "-H", "x-kaiku: 1", "-H", "content-type: application/json", DOOR + path]
+    if body is not None:
+        given += ["--data-binary", "@-"]
+    said = curl(*given, body=None if body is None else json.dumps(body).encode())
+    told = json.loads(said) if said.strip() else {}
+    if isinstance(told, dict) and set(told) == {"trouble"}:
+        sys.exit(f"Kaiku says: {told['trouble']}")
+    return told
+
+
+def start(plan, wish):
+    text = pathlib.Path(plan).read_text().strip()
+    if len(text) > 4000 or len(wish) > 300:
+        sys.exit(f"the plan may have 4000 letters and has {len(text)}, the wish 300 and has {len(wish)}")
+    print(ask("POST", "/api/videos", {"wish": wish, "plan": text})["id"])
+
+
+def wait(film):
+    told, until = "", time.time() + PATIENCE
+    while time.time() < until:
+        try:
+            video = ask("GET", f"/api/videos/{film}")
+        except subprocess.CalledProcessError:
+            time.sleep(20)
+            continue
+        if video.get("trouble"):
+            sys.exit(f"it went wrong: {video['trouble']}")
+        if video["stage"] != told:
+            told = video["stage"]
+            print(time.strftime("%H:%M"), told, flush=True)
+        if (video.get("film") or {}).get("finished") and video.get("details") and told == "ready":
+            print("finished")
+            return
+        time.sleep(15)
+    sys.exit("it is still not finished")
+
+
+def get(film):
+    video = ask("GET", f"/api/videos/{film}")
+    finished = (video.get("film") or {}).get("finished") or sys.exit("the film is not drawn yet")
+    SHELF.mkdir(parents=True, exist_ok=True)
+    tidy()
+    path = SHELF / f"{pathlib.Path(video['file_name']).stem} {film}.mp4"
+    path.write_bytes(curl(DOOR + finished))
+    print(path)
+    sheet = path.with_suffix(".jpg")
+    rate = 16 / max(video["film"]["secs"], 1)
+    if shutil.which("ffmpeg"):
+        look = f"fps={rate:.4f},scale=300:-1,tile=8x2"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vf", look, "-frames:v", "1", sheet], check=True)
+        print(sheet)
+    print(json.dumps({key: video.get(key) for key in ("say", "hooks", "chosen", "texts", "skipped")}, indent=1, ensure_ascii=False))
+    print(json.dumps(video.get("story"), ensure_ascii=False))
+
+
+def tidy():
+    """Keeps the copies here within an age and a size. Kaiku has the films themselves."""
+    films = sorted((file for file in SHELF.iterdir() if file.is_file()), key=lambda file: -file.stat().st_mtime)
+    kept = 0
+    for file in films:
+        kept += file.stat().st_size
+        if kept > MOST_BYTES or time.time() - file.stat().st_mtime > MOST_DAYS * 86_400:
+            file.unlink()
+
+
+def queue(film, *given):
+    versions = [one for one in given if one != "--first"]
+    order = {"first": "--first" in given, "until": versions[0] if versions else None}
+    ask("POST", f"/api/videos/{film}/queue", {key: value for key, value in order.items() if value is not None})
+    time.sleep(3)
+    queued(film)
+
+
+def queued(only=None):
+    shown = ask("GET", "/api/queue")
+    if shown["paused"]:
+        print("the queue is paused")
+    for channel in shown["channels"]:
+        if channel.get("why"):
+            print(channel["why"])
+    for film in shown["films"]:
+        if only in (None, film["id"]):
+            times = sorted((sent["at"], channel) for channel, sent in film["times"].items() if sent["is"] == "due")
+            print(film["id"], film["name"], "|", film["hook"])
+            for at, channel in times:
+                print("  ", time.strftime("%a %-d %b %H:%M", time.localtime(at)), channel)
+            print("  ", film.get("waits") or film.get("why") or "")
+
+
+DOES = {
+    "start": start, "wait": wait, "get": get, "queue": queue, "queued": queued,
+    "words": lambda film, change: ask("PATCH", f"/api/videos/{film}", json.loads(change)) and print("changed"),
+    "again": lambda film, change: print(ask("POST", f"/api/videos/{film}/another", {"change": change})["id"]),
+}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in DOES:
+        sys.exit(__doc__)
+    DOES[sys.argv[1]](*sys.argv[2:])
