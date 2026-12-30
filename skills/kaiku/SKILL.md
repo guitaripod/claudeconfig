@@ -62,6 +62,7 @@ Keep out: settings; paywall; anything that is not in the app yet
 kaiku-film start plan.txt "the wish"
 kaiku-film wait <id>
 ```
+Whoever he chose in the studio films it (`kaiku director` on arch lists them). Name another one after the wish, such as `opus`, when he says so, or when a film of a local model missed twice.
 It takes 15 to 25 minutes for one device and longer for more. Run `wait` in the background with a timeout of two hours, so that the session is woken when it ends. Films are made one after another. When it goes wrong, read the reason, mend the plan and start again.
 
 ## 5. Check

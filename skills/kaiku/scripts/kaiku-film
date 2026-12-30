@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Has Kaiku film something, shows what came of it and puts it into the queue. Works on arch and on the mac.
 
-  kaiku-film start PLAN.txt "WISH"        begin a film by a plan, print its id
+  kaiku-film start PLAN.txt "WISH" [DIRECTOR]
+                                          begin a film by a plan, print its id; without a director the chosen one films
   kaiku-film wait ID                      follow it until it is finished or went wrong (up to 90 minutes)
   kaiku-film get ID                       bring the film and a sheet of its frames here, print the paths and the words
   kaiku-film words ID '{"hook": "..."}'   change words: hook, closing, steps, text ["tiktok", "..."]
-  kaiku-film again ID "what to change"    film it again, print the new id
+  kaiku-film again ID "what to change" [DIRECTOR]
+                                          film it again, print the new id
   kaiku-film queue ID [VERSION] [--first] put it into the queue, waiting for that version of its app
   kaiku-film queued                       print the queue
 """
@@ -46,11 +48,11 @@ def ask(method, path, body=None):
     return told
 
 
-def start(plan, wish):
+def start(plan, wish, director=None):
     text = pathlib.Path(plan).read_text().strip()
     if len(text) > 4000 or len(wish) > 300:
         sys.exit(f"the plan may have 4000 letters and has {len(text)}, the wish 300 and has {len(wish)}")
-    print(ask("POST", "/api/videos", {"wish": wish, "plan": text})["id"])
+    print(ask("POST", "/api/videos", {"wish": wish, "plan": text, "director": director})["id"])
 
 
 def wait(film):
@@ -128,7 +130,8 @@ def queued(only=None):
 DOES = {
     "start": start, "wait": wait, "get": get, "queue": queue, "queued": queued,
     "words": lambda film, change: ask("PATCH", f"/api/videos/{film}", json.loads(change)) and print("changed"),
-    "again": lambda film, change: print(ask("POST", f"/api/videos/{film}/another", {"change": change})["id"]),
+    "again": lambda film, change, director=None: print(
+        ask("POST", f"/api/videos/{film}/another", {"change": change, "director": director})["id"]),
 }
 
 if __name__ == "__main__":
