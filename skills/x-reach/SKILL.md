@@ -34,8 +34,10 @@ Weights are xAI's production defaults, synced from `xai-org/x-algorithm` main. T
 - **One forwardable core.** Copy-link share is the heaviest weight by 4x. Make the first line a self-contained number, verdict, or list that screenshots and DMs well.
 - **Earn a reply or a quote.** End on a question a stranger answers in one sentence, or a claim someone will fact-check in the quote box. Generic bait ("agree?") is the fastest route to not-interested (−47.5).
 - **Say what this account is about**, so the post is worth a follow (+4) and not just a fact.
+- **Stay in the lane.** Clustering (SimClusters) tests each post against the audience the account's history predicts; an off-lane post is tested in the wrong room and dies at the velocity gate.
+- **Bridge the cluster.** Write from deep-niche expertise, frame the lesson so an outsider gets it in one glance: jargon caps at one cluster, a plainly stated law travels across five.
 - **Put the substance in the text.** open_link = +0.2, click = +0.3: the link is the spam trigger, not the score.
-- **Media helps retrieval, not scoring** — video continuation weights default to 0.0, so the payload goes in the first line of text regardless.
+- **Media helps retrieval, not scoring** — video continuation weights default to 0.0, so the payload goes in the first line of text regardless. For video, the first frame must read in two seconds: dwell is scored before any tap.
 
 ## Ship
 
@@ -43,10 +45,11 @@ Weights are xAI's production defaults, synced from `xai-org/x-algorithm` main. T
 - **First two hours** — a cold-start lift puts one original under 200 impressions near rank 15. Be online, answer replies fast; early replies raise P(reply) for every later viewer. Do not edit, ever.
 - **Spacing** — author-diversity decay makes your second post in a feed x0.625 and the third x0.4375. One strong post per day, not a burst.
 - **Dedup** — DPP (θ=0.65) suppresses near-identical posts, so the niche's stock template is your competition. Pick the angle you are the most specific person on.
+- **Rotate the breakout shapes** — a reference guide (saves + dwell), a live-debate stance (reply/quote depth), an insider receipt (private share) fire different signal mixes; repeating one note burns the lane.
 
 ## If it already flopped
 
-Check `x.com/i/jf/under_the_hood` for labels first. In order: `SpamHighRecall` (duplicate text, link + mention, bot cadence), FOSNR author level 3 (stay quiet 2–4 weeks), NSFW/gore media, high report/block ratio, `DO_NOT_AMPLIFY`. No labels means retrieval, not suppression: narrow to the niche's vocabulary, add a sharp SFW image, post at active hours.
+Check `x.com/i/jf/under_the_hood` for labels first. In order: `SpamHighRecall` (duplicate text, link + mention, bot cadence), FOSNR author level 3 (stay quiet 2–4 weeks), NSFW/gore media, high report/block ratio, `DO_NOT_AMPLIFY`. No labels means retrieval, not suppression: narrow to the niche's vocabulary, add a sharp SFW image, post at active hours. At account level, audit the last ten posts: which signal is starving (save vs reply vs share), which habit keeps buying silent negatives.
 
 ## Output
 
