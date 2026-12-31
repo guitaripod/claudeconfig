@@ -130,8 +130,8 @@ def _qwen_variants() -> dict:
 
 def _muse_variants() -> dict:
     return {
-        "think": {"chat_template_kwargs": {"reasoning_strength": "high"}, **MUSE_SAMPLING},
-        "fast": {"chat_template_kwargs": {"reasoning_strength": "low"}, **MUSE_SAMPLING},
+        level: {"chat_template_kwargs": {"reasoning_strength": level}, **MUSE_SAMPLING}
+        for level in ("low", "medium", "high", "xhigh")
     }
 
 
