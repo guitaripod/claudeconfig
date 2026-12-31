@@ -58,6 +58,7 @@ import argparse
 import difflib
 import json
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -256,6 +257,22 @@ def _naming_warnings(config_path: Path) -> list[str]:
     return warnings
 
 
+def _infer_style(model_id: str, entry: dict) -> str | None:
+    """The style a model id or descriptor names, for an entry that omits `metadata.agent.style`."""
+    haystack = f"{model_id} {entry.get('description', '')} {entry.get('cmd', '')}".lower()
+    if "muse" in haystack or "glimmer" in haystack:
+        return "muse"
+    if "nemotron" in haystack:
+        return "nemotron"
+    if "qwen" in haystack:
+        return "qwen"
+    if "gpt-oss" in haystack or "gptoss" in haystack:
+        return "gptoss"
+    if "flint" in haystack:
+        return "flint"
+    return None
+
+
 def _discover(config_path: Path) -> dict[str, dict]:
     """Every llama-swap model that opted into the agent pickers, keyed by id."""
     config = yaml.safe_load(config_path.read_text())
@@ -266,6 +283,10 @@ def _discover(config_path: Path) -> dict[str, dict]:
         if agent is None:
             continue
         style = agent.get("style")
+        if style is None:
+            style = _infer_style(model_id, entry)
+            if style is not None:
+                print(f"warning: {model_id}: metadata.agent.style omitted, inferred {style!r}", file=sys.stderr)
         if style not in STYLES:
             raise SystemExit(f"{model_id}: metadata.agent.style must be one of {sorted(STYLES)}")
         name = entry.get("name") or ""
@@ -303,6 +324,43 @@ def _discover(config_path: Path) -> dict[str, dict]:
             f"exactly one agent model must carry metadata.agent.main: true; found {mains or 'none'}"
         )
     return models
+
+def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
+
+
+def _dirty_paths(root: Path) -> set[Path]:
+    """Tracked files with uncommitted changes under `root`."""
+    out = _git("status", "--porcelain", cwd=root).stdout
+    dirty = set()
+    for line in out.splitlines():
+        path = line[3:].split(" -> ")[-1].strip().strip('"')
+        dirty.add(root / path)
+    return dirty
+
+
+def _commit_written(written: list[Path], pre_dirty: dict[Path, set[Path]], main_id: str) -> None:
+    """Commit written files per repo, never a file dirty before this run."""
+    by_root: dict[Path, list[Path]] = {}
+    for path in written:
+        root = _git("rev-parse", "--show-toplevel", cwd=path.parent)
+        if root.returncode != 0:
+            continue
+        top = Path(root.stdout.strip())
+        if path in pre_dirty.get(top, set()):
+            print(f"skip commit: {path} was already dirty", file=sys.stderr)
+            continue
+        by_root.setdefault(top, []).append(path)
+    for top, paths in by_root.items():
+        for path in paths:
+            _git("add", "--", str(path), cwd=top)
+        staged = _git("diff", "--cached", "--name-only", cwd=top).stdout.splitlines()
+        if not staged or set(staged) != {str(p.relative_to(top)) for p in paths}:
+            print(f"skip commit in {top}: staged set is not exactly the written files", file=sys.stderr)
+            _git("reset", "--", *(str(p.relative_to(top)) for p in paths), cwd=top)
+            continue
+        _git("commit", "-m", "Sync local model lists", "--trailer", f"Model: llama-swap/{main_id}", cwd=top)
+        print(f"committed {len(paths)} file(s) in {top}")
 
 
 def _expand_macros(text: str, macros: dict) -> str:
@@ -752,6 +810,7 @@ def _planned_files(models: dict[str, dict]) -> dict[Path, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--check", action="store_true", help="print the diff instead of writing")
+    parser.add_argument("--commit", action="store_true", help="commit written files that were clean before this run")
     parser.add_argument("--config", type=Path, default=LLAMA_SWAP, help="llama-swap config to read")
     args = parser.parse_args()
 
@@ -776,23 +835,34 @@ def main() -> int:
     for line in _naming_warnings(args.config) + _blackwall_drift(models):
         print("warning:", line, file=sys.stderr)
 
-    changed = False
-    for path, text in _planned_files(models).items():
+    planned = _planned_files(models)
+    pre_dirty: dict[Path, set[Path]] = {}
+    if args.commit and not args.check:
+        roots = set()
+        for path in planned:
+            result = _git("rev-parse", "--show-toplevel", cwd=path.parent)
+            if result.returncode == 0:
+                roots.add(Path(result.stdout.strip()))
+        pre_dirty = {root: _dirty_paths(root) for root in roots}
+    written: list[Path] = []
+    for path, text in planned.items():
         old = path.read_text()
         if old == text:
             continue
-        changed = True
         if args.check:
             sys.stdout.writelines(
                 difflib.unified_diff(old.splitlines(keepends=True), text.splitlines(keepends=True), str(path), "generated")
             )
         else:
             path.write_text(text)
+            written.append(path)
             print(f"wrote {path}")
-    if not changed:
+    if not written and not args.check:
         print("pickers already match llama-swap")
     elif not args.check:
         print("opencode and omp read the new lists when their hosted process next starts")
+        if args.commit:
+            _commit_written(written, pre_dirty, _main_model(models))
     return 0
 
 
