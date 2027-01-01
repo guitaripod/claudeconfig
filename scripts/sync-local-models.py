@@ -61,6 +61,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Iterable
 from pathlib import Path
 
 import yaml
@@ -325,42 +326,46 @@ def _discover(config_path: Path) -> dict[str, dict]:
         )
     return models
 
+
 def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True)
 
 
-def _dirty_paths(root: Path) -> set[Path]:
-    """Tracked files with uncommitted changes under `root`."""
-    out = _git("status", "--porcelain", cwd=root).stdout
+def _repo(path: Path) -> Path | None:
+    """The repository a file is kept in, past the link that puts it where its program looks."""
+    found = _git("rev-parse", "--show-toplevel", cwd=path.resolve().parent)
+    return Path(found.stdout.strip()).resolve() if found.returncode == 0 else None
+
+
+def _dirty_files(paths: Iterable[Path]) -> set[Path]:
+    """The files that hold changes nobody has committed yet."""
     dirty = set()
-    for line in out.splitlines():
-        path = line[3:].split(" -> ")[-1].strip().strip('"')
-        dirty.add(root / path)
+    for path in paths:
+        root = _repo(path)
+        if root and _git("status", "--porcelain", "--", str(path.resolve()), cwd=root).stdout:
+            dirty.add(path)
     return dirty
 
 
-def _commit_written(written: list[Path], pre_dirty: dict[Path, set[Path]], main_id: str) -> None:
-    """Commit written files per repo, never a file dirty before this run."""
-    by_root: dict[Path, list[Path]] = {}
+def _commit_written(written: list[Path], dirty: set[Path], main_id: str) -> None:
+    """Commit the written files of each repo and nothing else, never one that was dirty before this run."""
+    by_root: dict[Path, list[str]] = {}
     for path in written:
-        root = _git("rev-parse", "--show-toplevel", cwd=path.parent)
-        if root.returncode != 0:
+        root = _repo(path)
+        if root is None:
             continue
-        top = Path(root.stdout.strip())
-        if path in pre_dirty.get(top, set()):
+        if path in dirty:
             print(f"skip commit: {path} was already dirty", file=sys.stderr)
             continue
-        by_root.setdefault(top, []).append(path)
-    for top, paths in by_root.items():
-        for path in paths:
-            _git("add", "--", str(path), cwd=top)
-        staged = _git("diff", "--cached", "--name-only", cwd=top).stdout.splitlines()
-        if not staged or set(staged) != {str(p.relative_to(top)) for p in paths}:
-            print(f"skip commit in {top}: staged set is not exactly the written files", file=sys.stderr)
-            _git("reset", "--", *(str(p.relative_to(top)) for p in paths), cwd=top)
-            continue
-        _git("commit", "-m", "Sync local model lists", "--trailer", f"Model: llama-swap/{main_id}", cwd=top)
-        print(f"committed {len(paths)} file(s) in {top}")
+        by_root.setdefault(root, []).append(str(path.resolve()))
+    for root, files in by_root.items():
+        commit = _git(
+            "commit", "-m", "Sync local model lists", "--trailer", f"Model: llama-swap/{main_id}", "--", *files, cwd=root
+        )
+        if commit.returncode == 0:
+            print(f"committed {len(files)} file(s) in {root}")
+        else:
+            print(f"could not commit in {root}: {(commit.stderr or commit.stdout).strip()}", file=sys.stderr)
 
 
 def _expand_macros(text: str, macros: dict) -> str:
@@ -836,19 +841,11 @@ def main() -> int:
         print("warning:", line, file=sys.stderr)
 
     planned = _planned_files(models)
-    pre_dirty: dict[Path, set[Path]] = {}
-    if args.commit and not args.check:
-        roots = set()
-        for path in planned:
-            result = _git("rev-parse", "--show-toplevel", cwd=path.parent)
-            if result.returncode == 0:
-                roots.add(Path(result.stdout.strip()))
-        pre_dirty = {root: _dirty_paths(root) for root in roots}
+    dirty = _dirty_files(planned) if args.commit and not args.check else set()
     written: list[Path] = []
-    for path, text in planned.items():
+    differing = {path: text for path, text in planned.items() if path.read_text() != text}
+    for path, text in differing.items():
         old = path.read_text()
-        if old == text:
-            continue
         if args.check:
             sys.stdout.writelines(
                 difflib.unified_diff(old.splitlines(keepends=True), text.splitlines(keepends=True), str(path), "generated")
@@ -857,12 +854,12 @@ def main() -> int:
             path.write_text(text)
             written.append(path)
             print(f"wrote {path}")
-    if not written and not args.check:
+    if not differing:
         print("pickers already match llama-swap")
     elif not args.check:
         print("opencode and omp read the new lists when their hosted process next starts")
         if args.commit:
-            _commit_written(written, pre_dirty, _main_model(models))
+            _commit_written(written, dirty, _main_model(models))
     return 0
 
 
