@@ -75,6 +75,8 @@ It takes 15 to 25 minutes for one device and longer for more. Run `wait` in the 
 
 Wrong words: `kaiku-film words <id> '{"hook": "..."}'`, or `'{"text": ["tiktok", "..."]}'` for one platform. Change `steps` and `closing` after `best`, never before. Wrong pictures: `kaiku-film again <id> "what has to be different"`, then wait and check once more. After two films that miss, stop and say what is in the way instead of queueing a bad one.
 
+Wrong look: `kaiku-film words <id> '{"camera": "another"}'` flies the camera another way, `'{"scenery": "orbit"}'` takes the film somewhere else (flat, lake, city, orbit, wall, studio) and `'{"music": "<id>"}'` gives it another song of `curl -s 127.0.0.1:4120/api/music`. A queued film keeps its place and its times through all of these, and through `again`.
+
 ## 6. Queue it
 ```
 kaiku-film queue <id> <version>
